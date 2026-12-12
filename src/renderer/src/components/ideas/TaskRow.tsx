@@ -3,6 +3,7 @@ import type { Task } from '@shared/types'
 import { PRIORITY_LABELS, STATUS_LABELS } from '@shared/labels'
 import { useAppStore } from '../../store/appStore'
 import { TagBadge } from '../ui'
+import { TaskTile } from '../taskAppearance'
 
 interface Props {
   task: Task
@@ -60,6 +61,8 @@ export function TaskRow({ task, first, dropMarker, onDragStart, onDragOver, onDr
       >
         {done && <Check className="size-3" strokeWidth={3} />}
       </button>
+
+      <TaskTile color={task.color} icon={task.icon} />
 
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">

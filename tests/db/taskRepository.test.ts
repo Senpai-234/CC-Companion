@@ -130,3 +130,21 @@ describe('taskRepository', () => {
     expect(projects.list()[0]?.openTaskCount).toBe(2)
   })
 })
+
+describe('task colour and icon', () => {
+  it('stores, keeps on partial updates and clears colour and icon', () => {
+    const { tasks, base } = setup()
+    const t = tasks.create({ ...base, color: 'violet', icon: 'rocket' })
+    expect(t).toMatchObject({ color: 'violet', icon: 'rocket' })
+    expect(tasks.update(t.id, { title: 'x' })).toMatchObject({ color: 'violet', icon: 'rocket' })
+    expect(tasks.move(t.id, { status: 'done' })).toMatchObject({ color: 'violet', icon: 'rocket' })
+    expect(tasks.update(t.id, { color: null, icon: null })).toMatchObject({ color: null, icon: null })
+  })
+
+  it('defaults to none and rejects unknown keys', () => {
+    const { tasks, base } = setup()
+    expect(tasks.create(base)).toMatchObject({ color: null, icon: null })
+    expect(() => tasks.create({ ...base, color: 'neon' as never })).toThrow()
+    expect(() => tasks.create({ ...base, icon: 'unicorn' as never })).toThrow()
+  })
+})

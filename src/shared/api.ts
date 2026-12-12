@@ -28,6 +28,11 @@ export interface CompanionApi {
   taskDialog: {
     open: Invoker<'taskDialog:open'>
   }
+  cc: {
+    sessions: Invoker<'cc:sessions'>
+    timeline: Invoker<'cc:timeline'>
+    serverInfo: Invoker<'cc:serverInfo'>
+  }
   /** Subscribes to a main-process event; returns the unsubscribe function. */
   on: <E extends IpcEventName>(event: E, listener: (payload: IpcEvents[E]) => void) => () => void
 }

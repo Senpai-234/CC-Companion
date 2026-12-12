@@ -112,6 +112,31 @@ export const migrations: Migration[] = [
         );
       `)
     }
+  },
+  {
+    version: 2,
+    description: 'Colour and icon per task',
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE tasks ADD COLUMN color TEXT;
+        ALTER TABLE tasks ADD COLUMN icon TEXT;
+      `)
+    }
+  },
+  {
+    version: 3,
+    description: 'Hook event ids, open tool tracking, last action',
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE cc_events ADD COLUMN event_id TEXT;
+        CREATE UNIQUE INDEX idx_cc_events_event_id ON cc_events(event_id);
+        CREATE INDEX idx_cc_events_received ON cc_events(received_at);
+        ALTER TABLE cc_sessions ADD COLUMN open_tool_use_id TEXT;
+        ALTER TABLE cc_sessions ADD COLUMN open_tool_name TEXT;
+        ALTER TABLE cc_sessions ADD COLUMN last_action TEXT;
+        CREATE INDEX idx_cc_sessions_last_event ON cc_sessions(last_event_at);
+      `)
+    }
   }
 ]
 

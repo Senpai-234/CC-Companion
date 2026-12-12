@@ -6,12 +6,18 @@ import { useAppStore } from './store/appStore'
 export function App() {
   const init = useAppStore((s) => s.init)
   const refresh = useAppStore((s) => s.refresh)
+  const refreshSessions = useAppStore((s) => s.refreshSessions)
   const loadError = useAppStore((s) => s.loadError)
 
   useEffect(() => {
     void init()
-    return window.api.on('data:changed', ({ scopes }) => void refresh(scopes))
-  }, [init, refresh])
+    const offData = window.api.on('data:changed', ({ scopes }) => void refresh(scopes))
+    const offCc = window.api.on('cc:changed', () => void refreshSessions())
+    return () => {
+      offData()
+      offCc()
+    }
+  }, [init, refresh, refreshSessions])
 
   return (
     <div className="flex h-full">

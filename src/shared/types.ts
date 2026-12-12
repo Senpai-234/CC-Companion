@@ -1,3 +1,5 @@
+import type { TaskColor, TaskIcon } from './appearance'
+
 export type ProjectSource = 'auto' | 'manual'
 
 export interface Project {
@@ -52,6 +54,8 @@ export interface Task {
   priority: TaskPriority
   status: TaskStatus
   sortOrder: number
+  color: TaskColor | null
+  icon: TaskIcon | null
   tags: Tag[]
   createdAt: string
   updatedAt: string
@@ -85,3 +89,39 @@ export interface TaskDialogOptions {
 
 /** Broadcast from main to every window when stored data changed. */
 export type DataScope = 'projects' | 'tasks' | 'tags'
+
+export interface CcTodo {
+  taskId: string
+  subject: string | null
+  status: string
+}
+
+/** A Claude Code session as seen by the app (read-only data from CC). */
+export interface CcSession {
+  sessionId: string
+  projectId: string | null
+  /** Stored status; use displayStatus() for what to show (adds "stale"). */
+  status: SessionStatus
+  statusDetail: string | null
+  title: string | null
+  model: string | null
+  projectDir: string | null
+  lastCwd: string | null
+  lastEventAt: string | null
+  lastTool: string | null
+  /** Short description of the latest action, e.g. "Bearbeitet App.tsx". */
+  lastAction: string | null
+  lastPrompt: string | null
+  openToolName: string | null
+  openToolSince: string | null
+  startedAt: string | null
+  endedAt: string | null
+  todos: CcTodo[]
+}
+
+export interface EventServerInfo {
+  port: number | null
+  error: string | null
+  /** Folder that holds hook-config.json and queue.jsonl. */
+  configDir: string
+}

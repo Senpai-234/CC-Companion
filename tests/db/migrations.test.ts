@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
 import { openDatabase } from '../../src/main/db/database'
-import { getSchemaVersion, LATEST_SCHEMA_VERSION, migrate, type Migration } from '../../src/main/db/migrations'
+import { getSchemaVersion, LATEST_SCHEMA_VERSION, migrate, migrations, type Migration } from '../../src/main/db/migrations'
 
 function tableNames(db: Database.Database): string[] {
   return db
@@ -70,6 +70,19 @@ describe('migrations', () => {
     const db = new Database(':memory:')
     db.pragma('user_version = 999')
     expect(() => migrate(db)).toThrow(/neuer als diese App-Version/)
+  })
+
+  it('upgrades a v1 database to the latest version without losing tasks', () => {
+    const db = new Database(':memory:')
+    migrate(db, migrations.filter((m) => m.version === 1))
+    db.prepare("INSERT INTO tasks (id, title, created_at, updated_at) VALUES ('t1', 'Alt', 'x', 'x')").run()
+    migrate(db)
+    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION)
+    expect(db.prepare("SELECT title, color, icon FROM tasks WHERE id = 't1'").get()).toEqual({
+      title: 'Alt',
+      color: null,
+      icon: null
+    })
   })
 
   it('enables foreign keys', () => {

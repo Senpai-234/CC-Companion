@@ -8,7 +8,7 @@ async function invoke<C extends IpcChannel>(channel: C, ...args: IpcArgs<C>): Pr
   return response.data
 }
 
-const EVENTS: readonly IpcEventName[] = ['data:changed']
+const EVENTS: readonly IpcEventName[] = ['data:changed', 'cc:changed']
 
 const api: CompanionApi = {
   app: {
@@ -32,6 +32,11 @@ const api: CompanionApi = {
   },
   taskDialog: {
     open: (options) => invoke('taskDialog:open', options)
+  },
+  cc: {
+    sessions: () => invoke('cc:sessions'),
+    timeline: (sessionId, limit) => invoke('cc:timeline', sessionId, limit),
+    serverInfo: () => invoke('cc:serverInfo')
   },
   on: (event, listener) => {
     if (!EVENTS.includes(event)) throw new Error(`Unknown event: ${event}`)

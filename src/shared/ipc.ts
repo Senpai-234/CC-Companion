@@ -1,5 +1,8 @@
+import type { TimelineEntry } from './ccTimeline'
 import type {
   AppInfo,
+  CcSession,
+  EventServerInfo,
   DataScope,
   Project,
   ProjectSummary,
@@ -28,11 +31,16 @@ export interface IpcContract {
   'tasks:delete': { args: [id: string]; result: void }
   'tags:list': { args: []; result: Tag[] }
   'taskDialog:open': { args: [options: TaskDialogOptions]; result: void }
+  'cc:sessions': { args: []; result: CcSession[] }
+  'cc:timeline': { args: [sessionId: string, limit: number]; result: TimelineEntry[] }
+  'cc:serverInfo': { args: []; result: EventServerInfo }
 }
 
 /** Main -> renderer push events. */
 export interface IpcEvents {
   'data:changed': { scopes: DataScope[] }
+  /** New Claude Code events arrived for these sessions. */
+  'cc:changed': { sessionIds: string[] }
 }
 
 export type IpcChannel = keyof IpcContract

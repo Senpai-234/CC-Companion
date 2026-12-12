@@ -3,11 +3,15 @@ import { FolderKanban, FolderOpen, Layers, Plus, X } from 'lucide-react'
 import { folderName } from '@shared/paths'
 import { useAppStore } from '../store/appStore'
 import { StatusDot } from './StatusDot'
+import { projectStatus } from '@shared/projectStatus'
+import { useNow } from '../hooks/useNow'
 
 export function Sidebar() {
   const projects = useAppStore((s) => s.projects)
   const selectedProjectId = useAppStore((s) => s.selectedProjectId)
   const selectProject = useAppStore((s) => s.selectProject)
+  const sessions = useAppStore((s) => s.ccSessions)
+  const now = useNow()
   const totalOpen = projects.reduce((sum, p) => sum + p.openTaskCount, 0)
 
   return (
@@ -33,7 +37,7 @@ export function Sidebar() {
             key={p.id}
             active={selectedProjectId === p.id}
             onClick={() => selectProject(p.id)}
-            icon={<StatusDot status={null} />}
+            icon={<StatusDot status={projectStatus(sessions, p.id, now)} />}
             label={p.name}
             count={p.openTaskCount}
             title={p.path ?? 'Reines Ideen-Projekt'}

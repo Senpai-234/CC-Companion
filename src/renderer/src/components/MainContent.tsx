@@ -1,6 +1,6 @@
 import { Lock, Plus, Terminal } from 'lucide-react'
 import { useAppStore, type ContentTab } from '../store/appStore'
-import { EmptyState } from './EmptyState'
+import { ClaudeView } from './claude/ClaudeView'
 import { IdeasView } from './ideas/IdeasView'
 
 const TABS: { id: ContentTab; label: string; icon: React.ReactNode }[] = [
@@ -59,12 +59,7 @@ export function MainContent() {
         {activeTab === 'ideas' ? (
           <IdeasView />
         ) : (
-          <div className="overflow-y-auto px-8 py-6">
-            <EmptyState
-              title="Noch keine Claude-Code-Sessions."
-              text="Status und Aktivität erscheinen hier, sobald die Hooks verbunden sind (Meilenstein 3 und 4). Nur lokale Sessions werden erfasst."
-            />
-          </div>
+          <ClaudeView />
         )}
       </section>
 

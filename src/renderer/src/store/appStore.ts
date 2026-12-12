@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AppInfo, DataScope, ProjectSummary, Tag, Task, TaskPriority } from '@shared/types'
+import type { AppInfo, CcSession, DataScope, ProjectSummary, Tag, Task, TaskPriority } from '@shared/types'
 import type { CreateProjectInput } from '@shared/schemas'
 
 /** null = "Alle Projekte" */
@@ -19,6 +19,7 @@ interface AppState {
   projects: ProjectSummary[]
   tasks: Task[]
   tags: Tag[]
+  ccSessions: CcSession[]
   selectedProjectId: ProjectSelection
   activeTab: ContentTab
   ideasView: IdeasView
@@ -27,6 +28,7 @@ interface AppState {
 
   init: () => Promise<void>
   refresh: (scopes?: DataScope[]) => Promise<void>
+  refreshSessions: () => Promise<void>
   createProject: (input: CreateProjectInput) => Promise<void>
   selectProject: (id: ProjectSelection) => void
   setActiveTab: (tab: ContentTab) => void
@@ -56,6 +58,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   projects: [],
   tasks: [],
   tags: [],
+  ccSessions: [],
   selectedProjectId: null,
   activeTab: 'ideas',
   ideasView: localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grouped',
@@ -64,13 +67,14 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   init: async () => {
     try {
-      const [appInfo, projects, tags, tasks] = await Promise.all([
+      const [appInfo, projects, tags, tasks, ccSessions] = await Promise.all([
         window.api.app.getInfo(),
         window.api.projects.list(),
         window.api.tags.list(),
-        loadTasks(get())
+        loadTasks(get()),
+        window.api.cc.sessions()
       ])
-      set({ appInfo, projects, tags, tasks, loadError: null })
+      set({ appInfo, projects, tags, tasks, ccSessions, loadError: null })
     } catch (err) {
       set({ loadError: err instanceof Error ? err.message : String(err) })
     }
@@ -93,6 +97,10 @@ export const useAppStore = create<AppState>((set, get) => ({
         filter: tagIds.length === s.filter.tagIds.length ? s.filter : { ...s.filter, tagIds }
       }
     })
+  },
+
+  refreshSessions: async () => {
+    set({ ccSessions: await window.api.cc.sessions() })
   },
 
   createProject: async (input) => {
