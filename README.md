@@ -29,6 +29,10 @@ als `hook.js` in den Datenordner und trägt es in `~/.claude/settings.json` ein 
 
 Im Entwicklungsmodus liegen die Daten in `%APPDATA%\CCCompanion-dev\`, nie im echten App-Ordner.
 
+## Push-Nachrichten aufs Handy
+
+Einstellungen → „Benachrichtigungen aufs Handy“: App **ntfy** auf dem iPhone installieren, das angezeigte Topic abonnieren, „Aktiv“ anhaken, speichern, Testnachricht senden. Gesendet werden nur Projektname und Status (wartet ≥ 20 s / fertig / Fehler), standardmäßig nur, wenn du nicht am PC bist.
+
 ## Aufbau
 
 | Ordner | Inhalt |

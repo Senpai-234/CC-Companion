@@ -237,6 +237,11 @@ export function createCcRepository(db: Db, projects: ProjectRepository, options:
       return rows.map(toSession)
     },
 
+    getSession(sessionId: string): CcSession | null {
+      const row = getSession.get(sessionId)
+      return row ? toSession(row) : null
+    },
+
     timeline(sessionId: string, limit = 50): TimelineEntry[] {
       const rows = db
         .prepare<[string, number], EventRow>(

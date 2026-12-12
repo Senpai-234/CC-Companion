@@ -44,6 +44,12 @@ const api: CompanionApi = {
     uninstall: () => invoke('hooks:uninstall'),
     test: () => invoke('hooks:test')
   },
+  push: {
+    get: () => invoke('push:get'),
+    save: (settings) => invoke('push:save', settings),
+    test: (settings) => invoke('push:test', settings),
+    newTopic: () => invoke('push:newTopic')
+  },
   on: (event, listener) => {
     if (!EVENTS.includes(event)) throw new Error(`Unknown event: ${event}`)
     const wrapped = (_e: IpcRendererEvent, payload: IpcEvents[typeof event]) => listener(payload)

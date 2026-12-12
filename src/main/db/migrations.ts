@@ -137,6 +137,19 @@ export const migrations: Migration[] = [
         CREATE INDEX idx_cc_sessions_last_event ON cc_sessions(last_event_at);
       `)
     }
+  },
+  {
+    version: 4,
+    description: 'Key/value app settings',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE app_settings (
+          key TEXT PRIMARY KEY,
+          value_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `)
+    }
   }
 ]
 

@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Link2, Link2Off, Loader2, ShieldCheck, Stethoscope, XCircle } from 'lucide-react'
+import { CheckCircle2, Link2, Link2Off, ShieldCheck, Stethoscope, XCircle } from 'lucide-react'
 import type { ConnectionTestResult, HookConnectionStatus } from '@shared/types'
+import { PushSection } from './PushSection'
+import { Button, Code, NoticeBox, type Notice } from './settingsUi'
 
 type Busy = 'install' | 'uninstall' | 'test' | null
 
-interface Notice {
-  kind: 'ok' | 'error' | 'info'
-  text: string
+/** Settings page: Claude Code connection (spec 5.4) and phone push (spec 8.1). */
+export function SettingsView() {
+  return (
+    <div className="flex-1 space-y-6 overflow-y-auto px-8 py-6">
+      <HookSection />
+      <PushSection />
+    </div>
+  )
 }
 
-/** Settings page; for now the "Claude Code verbinden" section (spec 5.4). */
-export function SettingsView() {
+function HookSection() {
   const [status, setStatus] = useState<HookConnectionStatus | null>(null)
   const [addDenyRule, setAddDenyRule] = useState(true)
   const [busy, setBusy] = useState<Busy>(null)
@@ -62,7 +68,6 @@ export function SettingsView() {
   const runTest = () => run('test', async () => setTest(await window.api.hooks.test()))
 
   return (
-    <div className="flex-1 overflow-y-auto px-8 py-6">
       <section className="max-w-2xl rounded-card border border-border">
         <header className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
           <div>
@@ -139,7 +144,6 @@ export function SettingsView() {
           </p>
         </div>
       </section>
-    </div>
   )
 }
 
@@ -155,40 +159,5 @@ function ConnectionBadge({ status }: { status: HookConnectionStatus | null }) {
     <span className="flex items-center gap-1.5 text-xs text-muted">
       <XCircle className="size-4" /> {status.partial ? 'Unvollständig' : 'Nicht verbunden'}
     </span>
-  )
-}
-
-function NoticeBox({ notice }: { notice: Notice }) {
-  const styles = {
-    ok: 'border-status-done/40 bg-status-done/5',
-    error: 'border-status-error/40 bg-status-error/5 text-status-error',
-    info: 'border-border bg-surface'
-  }
-  return <p className={`rounded-ui border px-3 py-2 text-xs whitespace-pre-line ${styles[notice.kind]}`}>{notice.text}</p>
-}
-
-function Code({ children }: { children: React.ReactNode }) {
-  return <code className="rounded bg-surface px-1 py-px font-mono text-[11px] break-all select-text">{children}</code>
-}
-
-function Button(props: {
-  onClick: () => void
-  busy: boolean
-  disabled: boolean
-  primary?: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={props.onClick}
-      disabled={props.disabled}
-      className={`flex items-center gap-1.5 rounded-ui px-3 py-1.5 text-sm transition-colors duration-150 disabled:opacity-40 ${
-        props.primary ? 'bg-accent text-white hover:bg-accent-hover' : 'border border-border hover:bg-surface'
-      }`}
-    >
-      {props.busy ? <Loader2 className="size-4 animate-spin" /> : null}
-      {props.children}
-    </button>
   )
 }
