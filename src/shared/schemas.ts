@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TASK_COLOR_KEYS, TASK_ICON_KEYS } from './appearance'
 
 export const createProjectInputSchema = z.object({
   name: z.string().trim().min(1, 'Name darf nicht leer sein').max(200),
@@ -24,6 +25,8 @@ export const taskInputSchema = z.object({
     .transform((v) => (v && v.trim() ? v : null)),
   priority: taskPrioritySchema,
   status: taskStatusSchema,
+  color: z.enum(TASK_COLOR_KEYS).nullable().optional(),
+  icon: z.enum(TASK_ICON_KEYS).nullable().optional(),
   /** Tag names; unknown names are created. */
   tags: z
     .array(z.string().trim().min(1).max(50))

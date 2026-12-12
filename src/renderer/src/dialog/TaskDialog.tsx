@@ -4,6 +4,7 @@ import type { ProjectSummary, Tag } from '@shared/types'
 import { DEFAULT_TAG_SUGGESTIONS, PRIORITIES, PRIORITY_LABELS, STATUSES, STATUS_LABELS } from '@shared/labels'
 import { SegmentedControl } from '../components/ui'
 import { clearDraft, draftsEqual, emptyDraft, loadDraft, saveDraft, type TaskDraft } from './draft'
+import { AppearancePicker } from './AppearancePicker'
 import { ProjectPicker } from './ProjectPicker'
 import { TagInput } from './TagInput'
 
@@ -40,6 +41,8 @@ export function TaskDialog({ params }: { params: URLSearchParams }) {
               idea: task.idea ?? '',
               priority: task.priority,
               status: task.status,
+              color: task.color,
+              icon: task.icon,
               tags: task.tags.map((t) => t.name)
             }
           : emptyDraft(projectList.some((p) => p.id === presetProjectId) ? presetProjectId : null)
@@ -164,13 +167,16 @@ export function TaskDialog({ params }: { params: URLSearchParams }) {
         )}
 
         <Field label="Titel">
-          <input
-            autoFocus
-            value={draft.title}
-            onChange={(e) => update({ title: e.target.value })}
-            placeholder="Was ist die Idee?"
-            className="w-full rounded-ui border border-border px-3 py-2 text-base outline-none focus:border-accent"
-          />
+          <div className="flex items-center gap-2">
+            <AppearancePicker color={draft.color} icon={draft.icon} onChange={update} />
+            <input
+              autoFocus
+              value={draft.title}
+              onChange={(e) => update({ title: e.target.value })}
+              placeholder="Was ist die Idee?"
+              className="min-w-0 flex-1 rounded-ui border border-border px-3 py-2 text-base outline-none focus:border-accent"
+            />
+          </div>
         </Field>
 
         <Field label="Projekt">

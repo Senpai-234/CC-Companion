@@ -1,3 +1,5 @@
+import type { TaskColor, TaskIcon } from './appearance'
+
 export type ProjectSource = 'auto' | 'manual'
 
 export interface Project {
@@ -52,6 +54,8 @@ export interface Task {
   priority: TaskPriority
   status: TaskStatus
   sortOrder: number
+  color: TaskColor | null
+  icon: TaskIcon | null
   tags: Tag[]
   createdAt: string
   updatedAt: string

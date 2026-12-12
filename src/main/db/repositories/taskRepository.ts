@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Db } from '../database'
 import type { Tag, Task, TaskFilter, TaskMove, TaskPriority, TaskStatus } from '@shared/types'
+import type { TaskColor, TaskIcon } from '@shared/appearance'
 import { taskInputSchema, taskPatchSchema, type TaskInput, type TaskPatch } from '@shared/schemas'
 
 interface TaskRow {
@@ -11,6 +12,8 @@ interface TaskRow {
   priority: TaskPriority
   status: TaskStatus
   sort_order: number | null
+  color: TaskColor | null
+  icon: TaskIcon | null
   created_at: string
   updated_at: string
   done_at: string | null
@@ -69,12 +72,12 @@ export function createTaskRepository(db: Db, now: () => Date = () => new Date())
   `)
   const minSortStmt = db.prepare<[], { v: number | null }>('SELECT MIN(sort_order) AS v FROM tasks')
   const insertStmt = db.prepare(`
-    INSERT INTO tasks (id, project_id, title, idea, priority, status, sort_order, created_at, updated_at, done_at)
-    VALUES (@id, @project_id, @title, @idea, @priority, @status, @sort_order, @created_at, @updated_at, @done_at)
+    INSERT INTO tasks (id, project_id, title, idea, priority, status, sort_order, color, icon, created_at, updated_at, done_at)
+    VALUES (@id, @project_id, @title, @idea, @priority, @status, @sort_order, @color, @icon, @created_at, @updated_at, @done_at)
   `)
   const updateStmt = db.prepare(`
     UPDATE tasks SET project_id = @project_id, title = @title, idea = @idea, priority = @priority,
-           status = @status, sort_order = @sort_order, updated_at = @updated_at, done_at = @done_at
+           status = @status, sort_order = @sort_order, color = @color, icon = @icon, updated_at = @updated_at, done_at = @done_at
      WHERE id = @id
   `)
   const clearTagsStmt = db.prepare('DELETE FROM task_tags WHERE task_id = ?')
@@ -89,6 +92,8 @@ export function createTaskRepository(db: Db, now: () => Date = () => new Date())
       priority: row.priority,
       status: row.status,
       sortOrder: row.sort_order ?? 0,
+      color: row.color,
+      icon: row.icon,
       tags: tagsForTaskStmt.all(row.id),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -164,6 +169,8 @@ export function createTaskRepository(db: Db, now: () => Date = () => new Date())
           priority: data.priority,
           status: data.status,
           sort_order: min == null ? 0 : min - SORT_STEP,
+          color: data.color ?? null,
+          icon: data.icon ?? null,
           created_at: timestamp,
           updated_at: timestamp,
           done_at: nextDoneAt(null, data.status, timestamp)
@@ -187,6 +194,8 @@ export function createTaskRepository(db: Db, now: () => Date = () => new Date())
           priority: data.priority ?? prev.priority,
           status,
           sort_order: prev.sort_order,
+          color: data.color !== undefined ? data.color : prev.color,
+          icon: data.icon !== undefined ? data.icon : prev.icon,
           updated_at: timestamp,
           done_at: nextDoneAt(prev, status, timestamp)
         })
@@ -222,6 +231,8 @@ export function createTaskRepository(db: Db, now: () => Date = () => new Date())
           priority: prev.priority,
           status,
           sort_order: sortOrder,
+          color: prev.color,
+          icon: prev.icon,
           updated_at: timestamp,
           done_at: nextDoneAt(prev, status, timestamp)
         })

@@ -112,6 +112,16 @@ export const migrations: Migration[] = [
         );
       `)
     }
+  },
+  {
+    version: 2,
+    description: 'Colour and icon per task',
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE tasks ADD COLUMN color TEXT;
+        ALTER TABLE tasks ADD COLUMN icon TEXT;
+      `)
+    }
   }
 ]
 

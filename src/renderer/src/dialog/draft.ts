@@ -1,4 +1,5 @@
 import type { TaskPriority, TaskStatus } from '@shared/types'
+import type { TaskColor, TaskIcon } from '@shared/appearance'
 
 export interface TaskDraft {
   title: string
@@ -6,11 +7,13 @@ export interface TaskDraft {
   idea: string
   priority: TaskPriority
   status: TaskStatus
+  color: TaskColor | null
+  icon: TaskIcon | null
   tags: string[]
 }
 
 export function emptyDraft(projectId: string | null): TaskDraft {
-  return { title: '', projectId, idea: '', priority: 'medium', status: 'open', tags: [] }
+  return { title: '', projectId, idea: '', priority: 'medium', status: 'open', color: null, icon: null, tags: [] }
 }
 
 export function draftsEqual(a: TaskDraft, b: TaskDraft): boolean {
@@ -20,6 +23,8 @@ export function draftsEqual(a: TaskDraft, b: TaskDraft): boolean {
     a.idea === b.idea &&
     a.priority === b.priority &&
     a.status === b.status &&
+    a.color === b.color &&
+    a.icon === b.icon &&
     a.tags.length === b.tags.length &&
     a.tags.every((t, i) => t === b.tags[i])
   )
@@ -34,7 +39,10 @@ const key = (taskId: string | null) => `task-draft:${taskId ?? 'new'}`
 export function loadDraft(taskId: string | null): TaskDraft | null {
   try {
     const raw = localStorage.getItem(key(taskId))
-    return raw ? (JSON.parse(raw) as TaskDraft) : null
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<TaskDraft>
+    // Drafts saved by older versions lack colour and icon.
+    return { color: null, icon: null, ...parsed } as TaskDraft
   } catch {
     return null
   }
