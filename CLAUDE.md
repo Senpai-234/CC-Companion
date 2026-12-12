@@ -7,7 +7,7 @@
 Während Claude Code (CC) arbeitet, fallen mir neue Ideen für das Projekt ein. Bisher landen die in losen `.txt`-Dateien und gehen unter. Die App soll:
 
 1. **Ideen/To-dos schnell erfassen**, einem Projekt zuordnen und später wiederfinden.
-2. **Live zeigen, was CC gerade macht** (Status, aktuelle CC-Task-Liste, letzte Aktionen) – pro Projekt.
+2. **Live zeigen, was CC gerade macht** (Status, letzte Aktionen, und die CC-Task-Liste, sofern CC eine führt) – pro Projekt.
 3. **Ideen bei Bedarf als fertigen Prompt** in die Zwischenablage kopieren, damit ich sie CC gezielt übergebe.
 
 ### Grundregel: Privatsphäre gegenüber Claude Code
@@ -16,7 +16,8 @@ Meine Ideen/To-dos sind **nur für mich**. CC darf sie nie automatisch in seinen
 - Alle App-Daten liegen in `%APPDATA%\CCCompanion\` – **niemals** in einem Projektordner, nie in `~/.claude/`.
 - Der Datenfluss ist **einseitig**: CC → App (über Hooks). Es gibt **keinen** Kanal App → CC (kein MCP-Server, keine Dateien im Projekt, kein Hook-Output).
 - Hook-Skripte geben **nichts auf stdout aus** (bei `SessionStart`/`UserPromptSubmit` würde stdout sonst in den CC-Kontext eingefügt).
-- Die Hook-Installation ergänzt optional eine Deny-Regel in `~/.claude/settings.json`, damit CC den App-Datenordner nicht lesen kann (siehe 5.4).
+- Die Hook-Installation ergänzt optional eine Deny-Regel in `~/.claude/settings.json`, damit CC den App-Datenordner nicht lesen kann (siehe 5.4). Diese Regel ist laut CC-Doku **best effort**: Sie greift für Read/Grep/Glob und erkannte Shell-Befehle wie `cat`, aber nicht z. B. für ein Skript, das CC selbst schreibt und ausführt. Sie verhindert, dass CC die Daten nebenbei aufschnappt; ein harter Schutz ist sie nicht.
+- Die App verändert CC sonst **nicht** (keine `env`-Variablen, keine Modell- oder Tool-Einstellungen). Sie trägt nur ihre Hooks und die optionale Deny-Regel ein.
 - Der einzige Weg zu CC ist mein bewusstes Kopieren und Einfügen („Als Prompt kopieren“).
 
 ## 2. Tech-Stack (festgelegt)
@@ -97,12 +98,17 @@ reminders (
 cc_sessions (
   session_id TEXT PRIMARY KEY, project_id TEXT,
   status TEXT,                  -- siehe Status-Maschine 5.3
+  status_detail TEXT,           -- z. B. Fehlertyp bei 'error', Tool bei 'working'
+  title TEXT, model TEXT,       -- aus SessionStart (session_title, model), falls vorhanden
+  project_dir TEXT, last_cwd TEXT,
   last_event_at TEXT, last_tool TEXT, last_prompt TEXT,
+  open_tool_since TEXT,         -- PreToolUse ohne PostToolUse: Startzeit, sonst NULL
   started_at TEXT, ended_at TEXT
 )
 
 cc_events (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, event TEXT, payload_json TEXT, received_at TEXT)
-cc_todos  (session_id TEXT, idx INTEGER, content TEXT, status TEXT, PRIMARY KEY (session_id, idx))
+cc_todos  (session_id TEXT, task_id TEXT, subject TEXT, status TEXT, sort_order INTEGER, updated_at TEXT,
+           PRIMARY KEY (session_id, task_id))   -- nur befüllt, wenn CC Task-Tools nutzt
 ```
 
 - Migrationen versioniert (`PRAGMA user_version`), WAL-Modus an.
@@ -112,36 +118,56 @@ cc_todos  (session_id TEXT, idx INTEGER, content TEXT, status TEXT, PRIMARY KEY 
 ## 5. Claude-Code-Anbindung über Hooks
 
 ### 5.1 Ablauf
-1. CC feuert einen Hook → führt `node "<ABSOLUTER_PFAD>\hook.js"` aus.
-2. `hook.js` liest das JSON von stdin (`session_id`, `cwd`, `hook_event_name`, `transcript_path`, je nach Event `tool_name`, `tool_input`, `prompt`, `message` …).
+1. CC feuert einen Hook → startet `node` mit `hook.js` als Argument (Exec-Form, siehe 5.4).
+2. `hook.js` liest das JSON von stdin (`session_id`, `cwd`, `hook_event_name`, `transcript_path`, je nach Event `tool_name`, `tool_input`, `prompt`, `message` …) und ergänzt `project_dir` aus der Umgebungsvariable `CLAUDE_PROJECT_DIR` (Startordner der Session; `cwd` springt dagegen bei `cd` und Worktrees).
 3. POST an `http://127.0.0.1:<PORT>/event` mit Header `X-CC-Token`.
 4. Ist die App nicht erreichbar (Timeout 800 ms): Event als Zeile an `%APPDATA%\CCCompanion\queue.jsonl` anhängen. Die App liest die Queue beim Start ein und leert sie.
 5. `hook.js` endet **immer** mit Exit-Code 0, **ohne stdout/stderr-Ausgabe**, und braucht unter 1 s. Er darf CC nie blockieren oder Fehler melden.
 
 ### 5.2 Abonnierte Events
-`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Notification`, `Stop`, `SubagentStop`, `SessionEnd`.
+`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Notification`, `Stop`, `StopFailure`, `Interrupt`, `SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted`, `SessionEnd`.
 
-**CC-Task-Liste auslesen:** Bei `PostToolUse` mit `tool_name === "TodoWrite"` steht die aktuelle Liste in `tool_input.todos` (`content`, `status`: `pending|in_progress|completed`). → `cc_todos` der Session komplett ersetzen.
-Neuere CC-Versionen nutzen ggf. andere Task-Tools (z. B. `TaskCreate`/`TaskUpdate`). Den Parser deshalb **tolerant** bauen: unbekannte Tools nur loggen, Task-Tools über eine Mapping-Tabelle in `shared/ccTaskTools.ts` behandeln, nie abstürzen.
+Payload-Details stehen in der offiziellen Hooks-Referenz (https://code.claude.com/docs/en/hooks). Wichtige Felder:
+- `SessionStart`: `source` (`startup|resume|clear|compact|fork`), optional `model`, `session_title`.
+- `Notification`: `notification_type`, `message`, optional `title`.
+- `Stop`: `last_assistant_message`, `background_tasks` (laufende Hintergrundarbeit).
+- `StopFailure`: `error` (`rate_limit`, `server_error`, …), optional `error_details`.
+- `Interrupt`: `source` (`user|session|system`), `reason` (`stop|permission_denied|rewind|other`).
+- Tool-Events aus Subagents tragen `agent_id`/`agent_type` → in der Timeline als Subagent kennzeichnen.
+
+**CC-Task-Liste (optional, nicht garantiert):** Aktuelle CC-Versionen führen auf neueren Modellen standardmäßig **keine** sichtbare Task-Liste mehr (Task-Tools sind nur bis Opus 4.7 / Sonnet 4.6 / Haiku 4.5 Standard; `TodoWrite` ist ganz abgelöst). Die App schaltet das bewusst **nicht** ein. Fortschritt zeigt sie primär über Status + Aktivitäts-Timeline. Nur wenn Task-Daten ankommen, wird zusätzlich die Liste angezeigt:
+- `TaskCreated` / `TaskCompleted` (Felder `task_id`, `task_subject`) und `PostToolUse` für `TaskCreate`/`TaskUpdate` → `cc_todos` **inkrementell** pflegen (`TaskUpdate` liefert nur Änderungen, z. B. `taskId` + `status`).
+- `PostToolUse` für `TodoWrite` (ältere Versionen/Opt-in) → `tool_input.todos` ersetzt die Liste komplett.
+- Mapping in `shared/ccTaskTools.ts`, Parser **tolerant**: unbekannte Tools/Felder nur loggen, nie abstürzen.
 
 ### 5.3 Status-Maschine pro Session
 | Event | Status | Anzeige |
 |---|---|---|
 | `SessionStart` | `idle` | „Bereit“ |
-| `UserPromptSubmit`, `PreToolUse`, `PostToolUse` | `working` | „Arbeitet …“ (+ letztes Tool) |
-| `Notification` | `waiting` | „Wartet auf dich“ (Freigabe/Eingabe) |
-| `Stop` | `done` | „Fertig – wartet auf nächsten Prompt“ |
+| `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure` | `working` | „Arbeitet …“ (+ letztes Tool) |
+| `PermissionRequest`; `Notification` mit Typ `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input` | `waiting` | „Wartet auf dich“ |
+| `Stop` mit leerem `background_tasks` | `done` | „Fertig – wartet auf nächsten Prompt“ |
+| `Stop` mit nicht-leerem `background_tasks` | `background` | „Hintergrundarbeit läuft“ |
+| `Interrupt` | `interrupted` | „Abgebrochen“ |
+| `StopFailure` | `error` | „Fehler: <error>“ (z. B. Rate-Limit) |
 | `SessionEnd` | `ended` | ausgegraut |
-| > 10 min kein Event bei `working` | `stale` | „Keine Rückmeldung“ |
+| `working` und > 10 min kein Event | `stale` | „Keine Rückmeldung“ |
 
-Projekt-Status = „lautester“ Status seiner aktiven Sessions (waiting > working > done > idle).
+- `PermissionRequest` kommt sofort; `Notification/permission_prompt` erst nach ca. 6 s ohne Eingabe. Beide führen zu `waiting`, doppelte Signale sind unkritisch.
+- Andere `Notification`-Typen (`idle_prompt`, `auth_success`, `quota_*` …) ändern den Status **nicht**, nur Timeline.
+- `SubagentStart`/`SubagentStop`, `TaskCreated`/`TaskCompleted` ändern den Status nicht.
+- Läuft ein Tool (`PreToolUse` ohne passendes `PostToolUse`/`PostToolUseFailure`, über `tool_use_id`), zeigt die UI „<Tool> läuft seit X min“ und setzt `stale` erst nach 30 min. Lange Builds/Tests sind normal.
+
+Projekt-Status = „lautester“ Status seiner aktiven Sessions (waiting > error > working > background > interrupted > done > idle).
 
 ### 5.4 Hook-Installer (in der App: Einstellungen → „Claude Code verbinden“)
 - Kopiert `hook.js` nach `%APPDATA%\CCCompanion\hook.js` und schreibt Port + zufälliges Token in `%APPDATA%\CCCompanion\hook-config.json`.
 - Mergt Einträge in `%USERPROFILE%\.claude\settings.json` (User-Ebene = gilt für alle Projekte):
   - **Vorher Backup** (`settings.json.bak-<timestamp>`).
-  - Bestehende Hooks **niemals überschreiben**, nur ergänzen. Eigene Einträge erkennbar machen (Pfad enthält `CCCompanion`), damit Install/Deinstall **idempotent** sind.
-  - Absoluten Pfad mit Forward-Slashes in den Befehl schreiben (CC führt Hooks unter Windows meist über Git Bash aus; `%APPDATA%` würde dort nicht aufgelöst). `"timeout": 5` setzen.
+  - Bestehende Hooks **niemals überschreiben**, nur ergänzen. Eigene Einträge erkennbar machen (ein `args`-Eintrag enthält `CCCompanion`), damit Install/Deinstall **idempotent** sind.
+  - **Exec-Form** verwenden: `{"type": "command", "command": "<absoluter Pfad zu node.exe>", "args": ["C:/Users/<user>/AppData/Roaming/CCCompanion/hook.js"], "async": true, "timeout": 5}`. Exec-Form läuft ohne Shell, also unabhängig von Git Bash und ohne Quoting-Probleme bei Leerzeichen/Umlauten. Pfade mit Forward-Slashes, keine Umgebungsvariablen wie `%APPDATA%`.
+  - **`"async": true`** bei allen Einträgen: CC wartet dann gar nicht auf den Hook.
+  - `node.exe` beim Installieren suchen (`where node`) und absolut eintragen. Fehlt Node, Installation mit verständlicher Meldung abbrechen.
   - Optional (Checkbox, standardmäßig an): `permissions.deny` um `Read(~/AppData/Roaming/CCCompanion/**)` ergänzen.
 - Button „Verbindung testen“: sendet ein Fake-Event durch `hook.js` und zeigt das Ergebnis an.
 - Button „Trennen“: entfernt nur die eigenen Einträge wieder.
@@ -154,8 +180,9 @@ Projekt-Status = „lautester“ Status seiner aktiven Sessions (waiting > worki
 
 ## 6. Projekte
 
-- **Automatisch:** Unbekanntes `cwd` aus einem Hook-Event → neues Projekt mit `source='auto'` und Ordnername als Name.
-- **Pfad-Normalisierung (wichtig unter Windows):** Kleinschreibung, `\` und `/` vereinheitlichen, abschließenden Slash entfernen, Git-Bash-Form `/c/Users/...` → `c:/users/...`. Liegt `cwd` in einem Unterordner eines bekannten Projekts oder hat ein Git-Root, das Git-Root bzw. das Elternprojekt verwenden.
+- **Automatisch:** Unbekannter Projektordner aus einem Hook-Event → neues Projekt mit `source='auto'` und Ordnername als Name.
+- **Welcher Ordner zählt:** `project_dir` (aus `CLAUDE_PROJECT_DIR`), nur als Fallback `cwd`. Davon das Git-Root nehmen. Liegt der Ordner in einem Git-Worktree (z. B. `.claude/worktrees/...` der Desktop-App), auf das Haupt-Repo abbilden (`git rev-parse --git-common-dir`). `cwd` nur als Info in der Session speichern.
+- **Pfad-Normalisierung (wichtig unter Windows):** Kleinschreibung, `\` und `/` vereinheitlichen, abschließenden Slash entfernen, Git-Bash-Form `/c/Users/...` → `c:/users/...`. Liegt der Ordner in einem Unterordner eines bekannten Projekts oder hat ein Git-Root, das Git-Root bzw. das Elternprojekt verwenden.
 - **Manuell:** „Projekt anlegen“ mit Name und optionalem Ordner (Ordnerauswahl-Dialog). Ohne Ordner = reines Ideen-Projekt.
 - Umbenennen, Farbe setzen, archivieren. Zwei Projekte zusammenführen (für falsch erkannte Duplikate).
 
@@ -172,7 +199,7 @@ Projekt-Status = „lautester“ Status seiner aktiven Sessions (waiting > worki
 - **Sidebar links:** Projektliste mit Status-Punkt und Anzahl offener eigener Tasks; oben „Alle Projekte“, unten „+ Projekt“.
 - **Inhalt rechts**, zwei Bereiche (Tabs oder zwei Spalten, umschaltbar):
   - **„Meine Ideen“** (privat): Liste/Board meiner Tasks, gruppierbar nach Status, filterbar nach Tag/Priorität, Volltextsuche, Drag & Drop zum Sortieren. Großer **„+“-Button** oben rechts.
-  - **„Claude Code“** (nur lesend): aktive Sessions mit Status, aktuelle CC-Task-Liste mit Fortschrittsbalken (`x/y erledigt`), letzter Prompt (gekürzt), Timeline der letzten Events (Tool + Uhrzeit).
+  - **„Claude Code“** (nur lesend): aktive Sessions mit Status (inkl. „<Tool> läuft seit X min“), letzter Prompt (gekürzt), Timeline der letzten Events (Tool + Uhrzeit, Subagents gekennzeichnet). Falls CC eine Task-Liste führt, zusätzlich diese mit Fortschrittsbalken (`x/y erledigt`); sonst wird der Bereich ausgeblendet.
 - Visuell klar trennen, was **meins** ist und was **von CC** kommt (z. B. kleines Schloss-Symbol bei „Meine Ideen“).
 - Schließen (X) minimiert in den Infobereich, statt die App zu beenden. Ohne laufende App gibt es keine Erinnerungen und keine Live-Events. Beenden über das Tray-Menü. Option „Mit Windows starten“ (`app.setLoginItemSettings`).
 
@@ -196,7 +223,7 @@ Eigenes modales Fenster. Felder:
 
 ### 7.4 Kompaktes Widget
 - Separates, rahmenloses, kleines Fenster (ca. 280 × 140 px), optional „immer im Vordergrund“, frei verschiebbar. Position und Monitor merken. Liegt die gespeicherte Position außerhalb aller aktuellen Monitore, auf den Hauptmonitor zurücksetzen.
-- Zeigt: aktive Projekte mit Status-Punkt, aktuelle CC-Task (`in_progress`) und `x/y`-Fortschritt sowie Anzahl meiner offenen Ideen.
+- Zeigt: aktive Projekte mit Status-Punkt, letzte Aktion (z. B. „Bearbeitet App.tsx“) bzw. – falls vorhanden – aktuelle CC-Task und `x/y`-Fortschritt, sowie Anzahl meiner offenen Ideen.
 - Kleiner „+“-Button öffnet direkt den Dialog „Neue Aufgabe“ (vorausgewählt: das Projekt mit der zuletzt aktiven CC-Session).
 - Klick auf das Widget → Hauptfenster in den Vordergrund.
 - Ein-/ausblendbar über das Tray-Menü und die Einstellungen.
@@ -230,18 +257,22 @@ Anhänge:
 
 1. **Gerüst:** Electron + Vite + React + TS + Tailwind, SQLite mit Migrationen, typisierte IPC, Hauptfenster mit Sidebar.
 2. **Eigene Tasks:** Projekte manuell anlegen, Dialog „Neue Aufgabe“ mit allen Feldern außer Anhängen und Erinnerungen, Liste, Filter, Suche.
-3. **Hooks:** `hook.js`, Event-Server, Queue, Installer mit Backup, Status-Maschine, automatische Projekterkennung, Tab „Claude Code“ mit CC-Task-Liste.
-4. **Widget + Tray** inklusive „Schließen = Minimieren“ und Autostart.
-5. **Anhänge + Als Prompt kopieren.**
-6. **Erinnerungen** (Zeitpunkt und CC-Events).
-7. **Feinschliff + Packaging:** NSIS-Installer, App-Icon, Einstellungsseite, Export/Backup der DB als Datei.
+3. **Hooks, Teil a – Events empfangen:** `hook.js`, Event-Server, Queue, Status-Maschine, Tab „Claude Code“ mit Status und Timeline (Task-Liste nur, falls Daten kommen). Getestet mit dem Fake-Event-Generator.
+4. **Hooks, Teil b – Anbindung an echtes CC:** Installer mit Backup, Verbindungstest, Trennen, automatische Projekterkennung inkl. Worktrees.
+5. **Widget + Tray** inklusive „Schließen = Minimieren“ und Autostart.
+6. **Anhänge + Als Prompt kopieren.**
+7. **Erinnerungen** (Zeitpunkt und CC-Events).
+8. **Feinschliff + Packaging:** NSIS-Installer, App-Icon, Einstellungsseite, Export/Backup der DB als Datei.
 
 Nach jedem Meilenstein: App starten, kurz manuell durchklicken, `vitest` grün, dann committen.
 
 ## 10. Fehlerquellen & Edge Cases (unbedingt beachten)
 - **Hook darf CC nie stören:** kein stdout, immer Exit 0, harte Timeouts, `try/catch` um alles. Im Zweifel lieber ein Event verlieren als CC verzögern.
 - **Mehrere parallele CC-Sessions** im selben oder in verschiedenen Projekten → alles über `session_id` schlüsseln, nicht über das Projekt.
-- **Subagents:** `SubagentStop` darf den Session-Status nicht auf „Fertig“ setzen.
+- **Subagents:** `SubagentStop` darf den Session-Status nicht auf „Fertig“ setzen. Tool-Events mit `agent_id` stammen aus Subagents.
+- **Nur lokale Sessions:** Cloud-Sessions (claude.ai/code) lesen `~/.claude/settings.json` nicht und tauchen in der App nicht auf. In der UI/Hilfe so erklären.
+- **`SessionEnd`** hat in CC nur ca. 1,5 s Budget für alle Hooks → dank `async` unkritisch, Event trotzdem klein halten.
+- **`/clear` und `/resume`** beenden die alte Session (`SessionEnd`) und starten eine neue `session_id` (`SessionStart` mit `source`). Beide demselben Projekt zuordnen.
 - **App läuft nicht** → Queue-Datei; beim Einlesen nach `received_at` sortieren und Duplikate verwerfen.
 - **`settings.json` von CC** kann Kommentare oder fremde Hooks enthalten bzw. fehlen → robust parsen, nie Daten verlieren, immer Backup.
 - **CC-Updates** können Payload-Felder ändern → Zod-Schemas mit `.passthrough()`, fehlende Felder tolerieren, Rohpayload in `cc_events` speichern.
