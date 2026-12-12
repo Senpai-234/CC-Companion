@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Db } from '../database'
 import type { Project, ProjectSource, ProjectSummary } from '@shared/types'
 import { createProjectInputSchema, type CreateProjectInput } from '@shared/schemas'
+import { normalizeProjectPath } from '@shared/paths'
 
 interface ProjectRow {
   id: string
@@ -62,10 +63,14 @@ export function createProjectRepository(db: Db, now: () => Date = () => new Date
       const parsed = createProjectInputSchema.parse(input)
       const timestamp = now().toISOString()
       const id = randomUUID()
+      const path = parsed.path ? normalizeProjectPath(parsed.path) : null
+      if (path && db.prepare('SELECT 1 FROM projects WHERE path = ?').get(path)) {
+        throw new Error('Für diesen Ordner gibt es schon ein Projekt.')
+      }
       insertStmt.run({
         id,
         name: parsed.name,
-        path: parsed.path ?? null,
+        path,
         source,
         color: parsed.color ?? null,
         created_at: timestamp,

@@ -5,11 +5,13 @@ import { useAppStore } from './store/appStore'
 
 export function App() {
   const init = useAppStore((s) => s.init)
+  const refresh = useAppStore((s) => s.refresh)
   const loadError = useAppStore((s) => s.loadError)
 
   useEffect(() => {
     void init()
-  }, [init])
+    return window.api.on('data:changed', ({ scopes }) => void refresh(scopes))
+  }, [init, refresh])
 
   return (
     <div className="flex h-full">

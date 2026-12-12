@@ -30,7 +30,7 @@ describe('projectRepository', () => {
   it('rejects duplicate paths', () => {
     const { repo } = setup()
     repo.create({ name: 'A', path: 'c:/dev/a' })
-    expect(() => repo.create({ name: 'B', path: 'c:/dev/a' })).toThrow(/UNIQUE/)
+    expect(() => repo.create({ name: 'B', path: 'c:/dev/a' })).toThrow(/schon ein Projekt/)
   })
 
   it('lists projects sorted by name with open task counts, hiding archived ones', () => {
@@ -53,5 +53,14 @@ describe('projectRepository', () => {
       ['Alpha', 0],
       ['beta', 2]
     ])
+  })
+})
+
+describe('projectRepository paths', () => {
+  it('normalizes the folder path and rejects the same folder in another spelling', () => {
+    const { repo } = setup()
+    const p = repo.create({ name: 'A', path: 'C:\\Dev\\App\\' })
+    expect(p.path).toBe('c:/dev/app')
+    expect(() => repo.create({ name: 'B', path: '/c/dev/app' })).toThrow(/schon ein Projekt/)
   })
 })
