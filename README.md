@@ -21,8 +21,11 @@ npm run dev:events # spielt realistische Claude-Code-Events in die Dev-App (-- -
 `src/main/hooks/hook.cjs` ist das Hook-Skript, das Claude Code aufruft. Es schickt jedes Event an den
 lokalen Event-Server der App (`127.0.0.1`, ab Port 47821, Token aus `hook-config.json`) und legt es in
 `queue.jsonl` ab, wenn die App nicht läuft. Beim Start liest die App die Queue ein.
-Mit `npm run dev:events` lässt sich das ohne echtes Claude Code testen; die Verbindung zu echtem
-Claude Code (Installer) folgt in Meilenstein 4.
+Mit `npm run dev:events` lässt sich das ohne echtes Claude Code testen.
+
+Mit echtem Claude Code verbindet die Seite **Einstellungen → Claude Code verbinden**: Sie kopiert das Hook-Skript
+als `hook.js` in den Datenordner und trägt es in `~/.claude/settings.json` ein (Backup vorher, nur eigene Einträge,
+„Trennen“ entfernt sie wieder). Achtung: Auch die Dev-App trägt sich dort ein, dann mit Pfad auf `CCCompanion-dev`.
 
 Im Entwicklungsmodus liegen die Daten in `%APPDATA%\CCCompanion-dev\`, nie im echten App-Ordner.
 

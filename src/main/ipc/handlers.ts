@@ -3,6 +3,8 @@ import { ZodError } from 'zod'
 import type { IpcArgs, IpcChannel, IpcResponse, IpcResult } from '@shared/ipc'
 import type { AppInfo, DataScope, EventServerInfo, TaskDialogOptions } from '@shared/types'
 import type { CcRepository } from '../db/repositories/ccRepository'
+import type { HookInstaller } from '../hooks/installer'
+import type { ConnectionTestResult } from '@shared/types'
 import type { ProjectRepository } from '../db/repositories/projectRepository'
 import type { TagRepository, TaskRepository } from '../db/repositories/taskRepository'
 import { broadcast } from './broadcast'
@@ -16,6 +18,8 @@ export interface IpcDeps {
   openTaskDialog: (options: TaskDialogOptions) => void
   cc: CcRepository
   getServerInfo: () => EventServerInfo
+  installer: HookInstaller
+  testConnection: () => Promise<ConnectionTestResult>
 }
 
 /** Ended sessions stay visible for a day. */
@@ -74,4 +78,15 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   )
   handle('cc:timeline', (sessionId, limit) => deps.cc.timeline(sessionId, Math.min(Math.max(limit, 1), 500)))
   handle('cc:serverInfo', () => deps.getServerInfo())
+
+  handle('hooks:status', () => deps.installer.status())
+  handle('hooks:install', async (options) => {
+    const r = await deps.installer.install(options)
+    return { backupPath: r.backupPath, hadComments: r.hadComments, status: deps.installer.status() }
+  })
+  handle('hooks:uninstall', () => {
+    const r = deps.installer.uninstall()
+    return { backupPath: r.backupPath, hadComments: false, status: deps.installer.status() }
+  })
+  handle('hooks:test', () => deps.testConnection())
 }

@@ -38,6 +38,12 @@ const api: CompanionApi = {
     timeline: (sessionId, limit) => invoke('cc:timeline', sessionId, limit),
     serverInfo: () => invoke('cc:serverInfo')
   },
+  hooks: {
+    status: () => invoke('hooks:status'),
+    install: (options) => invoke('hooks:install', options),
+    uninstall: () => invoke('hooks:uninstall'),
+    test: () => invoke('hooks:test')
+  },
   on: (event, listener) => {
     if (!EVENTS.includes(event)) throw new Error(`Unknown event: ${event}`)
     const wrapped = (_e: IpcRendererEvent, payload: IpcEvents[typeof event]) => listener(payload)

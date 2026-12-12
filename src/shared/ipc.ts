@@ -2,6 +2,9 @@ import type { TimelineEntry } from './ccTimeline'
 import type {
   AppInfo,
   CcSession,
+  ConnectionTestResult,
+  HookConnectionStatus,
+  HookInstallResult,
   EventServerInfo,
   DataScope,
   Project,
@@ -34,6 +37,10 @@ export interface IpcContract {
   'cc:sessions': { args: []; result: CcSession[] }
   'cc:timeline': { args: [sessionId: string, limit: number]; result: TimelineEntry[] }
   'cc:serverInfo': { args: []; result: EventServerInfo }
+  'hooks:status': { args: []; result: HookConnectionStatus }
+  'hooks:install': { args: [options: { addDenyRule: boolean }]; result: HookInstallResult }
+  'hooks:uninstall': { args: []; result: HookInstallResult }
+  'hooks:test': { args: []; result: ConnectionTestResult }
 }
 
 /** Main -> renderer push events. */

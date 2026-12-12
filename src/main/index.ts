@@ -9,6 +9,10 @@ import { drainQueue } from './events/eventQueue'
 import { startEventServer, type RunningEventServer } from './events/eventServer'
 import { createEventHub } from './events/eventHub'
 import { loadOrCreateToken, writeHookConfig } from './events/hookConfig'
+import { resolveGitRoot } from './events/gitRoot'
+import { runConnectionTest } from './hooks/connectionTest'
+import { createHookInstaller } from './hooks/installer'
+import hookSource from './hooks/hook.cjs?raw'
 import { registerIpcHandlers } from './ipc/handlers'
 import { configureDataDir, databaseFile } from './paths'
 import { createMainWindow } from './windows/mainWindow'
@@ -52,12 +56,19 @@ if (!app.requestSingleInstanceLock()) {
     }
     const database = db
     const projects = createProjectRepository(database)
-    const cc = createCcRepository(database, projects)
+    const cc = createCcRepository(database, projects, { repoRoot: resolveGitRoot })
+    const installer = createHookInstaller({ dataDir, hookSource })
     const hub = createEventHub(cc)
 
     registerIpcHandlers({
       projects,
       cc,
+      installer,
+      testConnection: async () => {
+        const nodePath = installer.status().nodePath
+        if (!nodePath) return { ok: false, message: 'Claude Code ist noch nicht verbunden.', ms: 0 }
+        return runConnectionTest(nodePath, installer.hookPath, dataDir)
+      },
       getServerInfo: () => ({ port: eventServer?.port ?? null, error: eventServerError, configDir: dataDir }),
       tasks: createTaskRepository(database),
       tags: createTagRepository(database),

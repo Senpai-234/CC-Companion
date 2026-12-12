@@ -125,3 +125,27 @@ export interface EventServerInfo {
   /** Folder that holds hook-config.json and queue.jsonl. */
   configDir: string
 }
+
+export interface ConnectionTestResult {
+  ok: boolean
+  message: string
+  ms: number
+}
+
+export interface HookConnectionStatus {
+  connected: boolean
+  partial: boolean
+  nodePath: string | null
+  hookPath: string
+  hookFileExists: boolean
+  denyRuleActive: boolean
+  denyRule: string
+  settingsPath: string
+  error: string | null
+}
+
+export interface HookInstallResult {
+  backupPath: string | null
+  hadComments: boolean
+  status: HookConnectionStatus
+}

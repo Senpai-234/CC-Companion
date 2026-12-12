@@ -1,6 +1,7 @@
 import type { HookEnvelope } from '@shared/ccEvents'
 import type { CcRepository } from '../db/repositories/ccRepository'
 import { broadcast } from '../ipc/broadcast'
+import { consumeTestEvent } from '../hooks/connectionTest'
 
 const BATCH_MS = 250
 
@@ -23,6 +24,7 @@ export function createEventHub(cc: CcRepository) {
 
   return {
     handle(envelope: HookEnvelope): void {
+      if (consumeTestEvent(envelope)) return
       const result = cc.ingest(envelope)
       if (!result) return
       sessionIds.add(result.sessionId)

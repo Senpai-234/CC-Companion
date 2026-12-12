@@ -63,7 +63,13 @@ function toState(row: SessionRow | undefined): SessionState {
   }
 }
 
-export function createCcRepository(db: Db, projects: ProjectRepository) {
+export interface CcRepositoryOptions {
+  /** Maps a folder to its main repository folder (Git root / worktree owner). */
+  repoRoot?: (folder: string) => string | null
+}
+
+export function createCcRepository(db: Db, projects: ProjectRepository, options: CcRepositoryOptions = {}) {
+  const repoRoot = options.repoRoot ?? (() => null)
   const getSession = db.prepare<[string], SessionRow>('SELECT * FROM cc_sessions WHERE session_id = ?')
   const hasEvent = db.prepare<[string], { one: number }>('SELECT 1 AS one FROM cc_events WHERE event_id = ?')
   const insertEvent = db.prepare(
@@ -98,14 +104,21 @@ export function createCcRepository(db: Db, projects: ProjectRepository) {
       ORDER BY CASE WHEN task_id GLOB '[0-9]*' THEN CAST(task_id AS INTEGER) END, sort_order`
   )
 
-  /** Maps the session's start folder (fallback: cwd) to a project, creating one if needed. */
+  /**
+   * Maps the session's start folder (fallback: cwd) to a project (spec 6):
+   * a known project containing the folder, else the one at its Git root,
+   * else a new auto project at the Git root (or the folder itself).
+   */
   function resolveProject(payload: HookPayload): { id: string | null; created: boolean } {
     const folder = payload.project_dir ?? payload.cwd
     if (!folder) return { id: null, created: false }
-    const normalized = normalizeProjectPath(folder)
-    const existing = projects.findByFolder(normalized)
+    const direct = projects.findByFolder(normalizeProjectPath(folder))
+    if (direct) return { id: direct.id, created: false }
+    const root = repoRoot(folder) ?? folder
+    const normalizedRoot = normalizeProjectPath(root)
+    const existing = projects.findByFolder(normalizedRoot)
     if (existing) return { id: existing.id, created: false }
-    const project = projects.create({ name: folderName(folder), path: normalized }, 'auto')
+    const project = projects.create({ name: folderName(root), path: normalizedRoot }, 'auto')
     return { id: project.id, created: true }
   }
 

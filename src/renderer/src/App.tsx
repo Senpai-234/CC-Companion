@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { MainContent } from './components/MainContent'
+import { SettingsView } from './components/settings/SettingsView'
 import { useAppStore } from './store/appStore'
 
 export function App() {
@@ -8,6 +9,7 @@ export function App() {
   const refresh = useAppStore((s) => s.refresh)
   const refreshSessions = useAppStore((s) => s.refreshSessions)
   const loadError = useAppStore((s) => s.loadError)
+  const mainView = useAppStore((s) => s.mainView)
 
   useEffect(() => {
     void init()
@@ -27,6 +29,13 @@ export function App() {
           <div className="m-8 rounded-card border border-status-error/40 bg-status-error/5 p-4 text-status-error">
             Daten konnten nicht geladen werden: {loadError}
           </div>
+        ) : mainView === 'settings' ? (
+          <>
+            <header className="border-b border-border px-8 pt-6 pb-4">
+              <h1 className="text-xl font-semibold">Einstellungen</h1>
+            </header>
+            <SettingsView />
+          </>
         ) : (
           <MainContent />
         )}

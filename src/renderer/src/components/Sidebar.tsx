@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { FolderKanban, FolderOpen, Layers, Plus, X } from 'lucide-react'
+import { FolderKanban, FolderOpen, Layers, Plus, Settings, X } from 'lucide-react'
 import { folderName } from '@shared/paths'
 import { useAppStore } from '../store/appStore'
 import { StatusDot } from './StatusDot'
@@ -9,6 +9,8 @@ import { useNow } from '../hooks/useNow'
 export function Sidebar() {
   const projects = useAppStore((s) => s.projects)
   const selectedProjectId = useAppStore((s) => s.selectedProjectId)
+  const mainView = useAppStore((s) => s.mainView)
+  const setMainView = useAppStore((s) => s.setMainView)
   const selectProject = useAppStore((s) => s.selectProject)
   const sessions = useAppStore((s) => s.ccSessions)
   const now = useNow()
@@ -20,7 +22,7 @@ export function Sidebar() {
 
       <nav className="flex-1 overflow-y-auto px-2">
         <SidebarItem
-          active={selectedProjectId === null}
+          active={mainView === 'projects' && selectedProjectId === null}
           onClick={() => selectProject(null)}
           icon={<Layers className="size-4 text-muted" />}
           label="Alle Projekte"
@@ -35,7 +37,7 @@ export function Sidebar() {
         {projects.map((p) => (
           <SidebarItem
             key={p.id}
-            active={selectedProjectId === p.id}
+            active={mainView === 'projects' && selectedProjectId === p.id}
             onClick={() => selectProject(p.id)}
             icon={<StatusDot status={projectStatus(sessions, p.id, now)} />}
             label={p.name}
@@ -46,6 +48,15 @@ export function Sidebar() {
       </nav>
 
       <NewProjectForm />
+      <div className="p-2 pt-0">
+        <SidebarItem
+          active={mainView === 'settings'}
+          onClick={() => setMainView('settings')}
+          icon={<Settings className="size-4 text-muted" />}
+          label="Einstellungen"
+          count={0}
+        />
+      </div>
     </aside>
   )
 }

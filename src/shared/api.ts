@@ -33,6 +33,12 @@ export interface CompanionApi {
     timeline: Invoker<'cc:timeline'>
     serverInfo: Invoker<'cc:serverInfo'>
   }
+  hooks: {
+    status: Invoker<'hooks:status'>
+    install: Invoker<'hooks:install'>
+    uninstall: Invoker<'hooks:uninstall'>
+    test: Invoker<'hooks:test'>
+  }
   /** Subscribes to a main-process event; returns the unsubscribe function. */
   on: <E extends IpcEventName>(event: E, listener: (payload: IpcEvents[E]) => void) => () => void
 }
