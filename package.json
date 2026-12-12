@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dist": "npm run build && electron-builder --win --x64",
-    "postinstall": "node node_modules/electron/install.js"
+    "postinstall": "node node_modules/electron/install.js",
+    "dev:events": "node scripts/dev-events.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

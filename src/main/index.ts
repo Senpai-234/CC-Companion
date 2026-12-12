@@ -2,8 +2,13 @@ import { app, BrowserWindow, dialog } from 'electron'
 import { APP_USER_MODEL_ID } from '@shared/constants'
 import { openDatabase, type Db } from './db/database'
 import { getSchemaVersion } from './db/migrations'
+import { createCcRepository } from './db/repositories/ccRepository'
 import { createProjectRepository } from './db/repositories/projectRepository'
 import { createTagRepository, createTaskRepository } from './db/repositories/taskRepository'
+import { drainQueue } from './events/eventQueue'
+import { startEventServer, type RunningEventServer } from './events/eventServer'
+import { createEventHub } from './events/eventHub'
+import { loadOrCreateToken, writeHookConfig } from './events/hookConfig'
 import { registerIpcHandlers } from './ipc/handlers'
 import { configureDataDir, databaseFile } from './paths'
 import { createMainWindow } from './windows/mainWindow'
@@ -12,6 +17,9 @@ import { openTaskDialog } from './windows/taskDialog'
 const dataDir = configureDataDir()
 let mainWindow: BrowserWindow | null = null
 let db: Db | null = null
+let eventServer: RunningEventServer | null = null
+let eventServerError: string | null = null
+const PRUNE_INTERVAL_MS = 6 * 60 * 60_000
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -43,9 +51,14 @@ if (!app.requestSingleInstanceLock()) {
       return
     }
     const database = db
+    const projects = createProjectRepository(database)
+    const cc = createCcRepository(database, projects)
+    const hub = createEventHub(cc)
 
     registerIpcHandlers({
-      projects: createProjectRepository(database),
+      projects,
+      cc,
+      getServerInfo: () => ({ port: eventServer?.port ?? null, error: eventServerError, configDir: dataDir }),
       tasks: createTaskRepository(database),
       tags: createTagRepository(database),
       pickFolder: async () => {
@@ -69,13 +82,44 @@ if (!app.requestSingleInstanceLock()) {
     })
 
     showMainWindow()
+    void startClaudeCodeConnection(hub, cc)
   })
 
   // Milestone 5 replaces this with "close = minimize to tray".
   app.on('window-all-closed', () => app.quit())
 
   app.on('will-quit', () => {
+    void eventServer?.close()
     db?.close()
     db = null
   })
+}
+
+/** Event server, hook config and queued events from while the app was closed (spec 5). */
+async function startClaudeCodeConnection(
+  hub: ReturnType<typeof createEventHub>,
+  cc: ReturnType<typeof createCcRepository>
+): Promise<void> {
+  const token = loadOrCreateToken(dataDir)
+  try {
+    eventServer = await startEventServer({ token, onEvent: (e) => hub.handle(e) })
+    writeHookConfig(dataDir, { port: eventServer.port, token })
+    eventServerError = null
+  } catch (err) {
+    eventServerError = err instanceof Error ? err.message : String(err)
+    console.error('[events] server failed to start:', err)
+  }
+  hub.handleMany(drainQueue(dataDir))
+  try {
+    cc.prune()
+  } catch (err) {
+    console.error('[events] prune failed:', err)
+  }
+  setInterval(() => {
+    try {
+      cc.prune()
+    } catch (err) {
+      console.error('[events] prune failed:', err)
+    }
+  }, PRUNE_INTERVAL_MS).unref()
 }

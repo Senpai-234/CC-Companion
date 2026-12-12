@@ -59,6 +59,21 @@ export function createProjectRepository(db: Db, now: () => Date = () => new Date
       return row ? toProject(row) : null
     },
 
+    /**
+     * Finds the project for a normalized folder: exact match or the closest
+     * parent folder that is a known project (spec 6).
+     */
+    findByFolder(normalizedPath: string): Project | null {
+      const rows = db
+        .prepare<[string, string], ProjectRow>(
+          `SELECT * FROM projects
+            WHERE path IS NOT NULL AND (path = ? OR substr(?, 1, length(path) + 1) = path || '/')
+            ORDER BY length(path) DESC LIMIT 1`
+        )
+        .all(normalizedPath, normalizedPath)
+      return rows[0] ? toProject(rows[0]) : null
+    },
+
     create(input: CreateProjectInput, source: ProjectSource = 'manual'): Project {
       const parsed = createProjectInputSchema.parse(input)
       const timestamp = now().toISOString()

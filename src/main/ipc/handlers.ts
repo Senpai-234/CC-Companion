@@ -1,7 +1,8 @@
 import { ipcMain } from 'electron'
 import { ZodError } from 'zod'
 import type { IpcArgs, IpcChannel, IpcResponse, IpcResult } from '@shared/ipc'
-import type { AppInfo, DataScope, TaskDialogOptions } from '@shared/types'
+import type { AppInfo, DataScope, EventServerInfo, TaskDialogOptions } from '@shared/types'
+import type { CcRepository } from '../db/repositories/ccRepository'
 import type { ProjectRepository } from '../db/repositories/projectRepository'
 import type { TagRepository, TaskRepository } from '../db/repositories/taskRepository'
 import { broadcast } from './broadcast'
@@ -13,7 +14,12 @@ export interface IpcDeps {
   getAppInfo: () => AppInfo
   pickFolder: () => Promise<string | null>
   openTaskDialog: (options: TaskDialogOptions) => void
+  cc: CcRepository
+  getServerInfo: () => EventServerInfo
 }
+
+/** Ended sessions stay visible for a day. */
+const ENDED_VISIBLE_MS = 24 * 60 * 60_000
 
 function toErrorMessage(err: unknown): string {
   if (err instanceof ZodError) return err.issues.map((i) => i.message).join(', ')
@@ -62,4 +68,10 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   handle('tags:list', () => deps.tags.list())
 
   handle('taskDialog:open', (options) => deps.openTaskDialog(options))
+
+  handle('cc:sessions', () =>
+    deps.cc.listSessions({ endedSince: new Date(Date.now() - ENDED_VISIBLE_MS).toISOString(), limit: 100 })
+  )
+  handle('cc:timeline', (sessionId, limit) => deps.cc.timeline(sessionId, Math.min(Math.max(limit, 1), 500)))
+  handle('cc:serverInfo', () => deps.getServerInfo())
 }
