@@ -154,6 +154,7 @@ Payload-Details stehen in der offiziellen Hooks-Referenz (https://code.claude.co
 | `working` und > 10 min kein Event | `stale` | „Keine Rückmeldung“ |
 
 - `PermissionRequest` kommt sofort; `Notification/permission_prompt` erst nach ca. 6 s ohne Eingabe. Beide führen zu `waiting`, doppelte Signale sind unkritisch.
+- `Interrupt` gibt es erst ab Claude Code v2.1.335. Bei älteren Versionen bleibt eine per Esc abgebrochene Session auf `working`, bis der `stale`-Fallback greift oder ein neues Event kommt.
 - Andere `Notification`-Typen (`idle_prompt`, `auth_success`, `quota_*` …) ändern den Status **nicht**, nur Timeline.
 - `SubagentStart`/`SubagentStop`, `TaskCreated`/`TaskCompleted` ändern den Status nicht.
 - Läuft ein Tool (`PreToolUse` ohne passendes `PostToolUse`/`PostToolUseFailure`, über `tool_use_id`), zeigt die UI „<Tool> läuft seit X min“ und setzt `stale` erst nach 30 min. Lange Builds/Tests sind normal.
