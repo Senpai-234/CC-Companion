@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { basename, dirname } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 
 const cache = new Map<string, string | null>()
 
@@ -21,8 +21,9 @@ export function resolveGitRoot(folder: string): string | null {
         { timeout: 2000, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
       )
       const [commonDir, topLevel] = out.split(/\r?\n/).map((l) => l.trim())
-      if (commonDir && basename(commonDir) === '.git') root = dirname(commonDir)
-      else root = topLevel || null
+      // git prints forward slashes; resolve() gives the platform's native form.
+      if (commonDir && basename(commonDir) === '.git') root = resolve(dirname(commonDir))
+      else root = topLevel ? resolve(topLevel) : null
     }
   } catch {
     root = null
