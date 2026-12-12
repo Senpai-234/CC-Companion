@@ -5,6 +5,7 @@ import type { CreateProjectInput } from '@shared/schemas'
 /** null = "Alle Projekte" */
 export type ProjectSelection = string | null
 export type ContentTab = 'ideas' | 'claude'
+export type MainView = 'projects' | 'settings'
 export type IdeasView = 'grouped' | 'list'
 
 export interface IdeasFilter {
@@ -22,6 +23,7 @@ interface AppState {
   ccSessions: CcSession[]
   selectedProjectId: ProjectSelection
   activeTab: ContentTab
+  mainView: MainView
   ideasView: IdeasView
   filter: IdeasFilter
   loadError: string | null
@@ -32,6 +34,7 @@ interface AppState {
   createProject: (input: CreateProjectInput) => Promise<void>
   selectProject: (id: ProjectSelection) => void
   setActiveTab: (tab: ContentTab) => void
+  setMainView: (view: MainView) => void
   setIdeasView: (view: IdeasView) => void
   setFilter: (patch: Partial<IdeasFilter>) => void
   resetFilter: () => void
@@ -61,6 +64,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   ccSessions: [],
   selectedProjectId: null,
   activeTab: 'ideas',
+  mainView: 'projects',
   ideasView: localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grouped',
   filter: EMPTY_FILTER,
   loadError: null,
@@ -110,11 +114,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   selectProject: (id) => {
-    set({ selectedProjectId: id })
+    set({ selectedProjectId: id, mainView: 'projects' })
     void get().refresh(['tasks'])
   },
 
   setActiveTab: (tab) => set({ activeTab: tab }),
+  setMainView: (view) => set({ mainView: view }),
 
   setIdeasView: (view) => {
     localStorage.setItem(VIEW_KEY, view)

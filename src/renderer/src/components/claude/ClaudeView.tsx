@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Info } from 'lucide-react'
-import type { EventServerInfo } from '@shared/types'
+import type { EventServerInfo, HookConnectionStatus } from '@shared/types'
 import { useAppStore } from '../../store/appStore'
 import { useNow } from '../../hooks/useNow'
 import { EmptyState } from '../EmptyState'
@@ -12,10 +12,13 @@ export function ClaudeView() {
   const selectedProjectId = useAppStore((s) => s.selectedProjectId)
   const projects = useAppStore((s) => s.projects)
   const now = useNow(15_000)
+  const setMainView = useAppStore((s) => s.setMainView)
   const [server, setServer] = useState<EventServerInfo | null>(null)
+  const [hooks, setHooks] = useState<HookConnectionStatus | null>(null)
 
   useEffect(() => {
     void window.api.cc.serverInfo().then(setServer)
+    void window.api.hooks.status().then(setHooks)
   }, [])
 
   const visible = sessions.filter((s) => selectedProjectId === null || s.projectId === selectedProjectId)
@@ -30,6 +33,15 @@ export function ClaudeView() {
           title="Keine aktiven Claude-Code-Sessions."
           text="Sobald Claude Code in einem Projekt arbeitet, erscheinen hier Status und Aktivität."
         >
+          {hooks && !hooks.connected && (
+            <button
+              type="button"
+              onClick={() => setMainView('settings')}
+              className="mt-4 rounded-ui bg-accent px-3 py-1.5 text-sm text-white hover:bg-accent-hover"
+            >
+              Claude Code verbinden
+            </button>
+          )}
           <ServerHint server={server} />
         </EmptyState>
       ) : (
