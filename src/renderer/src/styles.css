@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+
+/* Design tokens from spec section 7.1: minimal, light, one accent colour. */
+@theme {
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif;
+
+  --color-bg: #ffffff;
+  --color-surface: #f7f7f8;
+  --color-border: #e6e6e9;
+  --color-text: #1a1a1a;
+  --color-muted: #6b6b73;
+  --color-accent: #4f6bed;
+  --color-accent-hover: #3f59d6;
+
+  --color-status-working: #4f6bed;
+  --color-status-waiting: #d99a1e;
+  --color-status-done: #3a9d5d;
+  --color-status-error: #d0453a;
+  --color-status-stale: #a3a3ab;
+
+  --radius-ui: 8px;
+  --radius-card: 10px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg text-text font-sans antialiased;
+    font-size: 14px;
+    user-select: none;
+  }
+  input,
+  textarea {
+    user-select: text;
+  }
+  *:focus-visible {
+    @apply outline-2 outline-offset-1 outline-accent;
+  }
+}

@@ -28,7 +28,7 @@ Meine Ideen/To-dos sind **nur für mich**. CC darf sie nie automatisch in seinen
 | Build-Tooling | `electron-vite` + **TypeScript (strict)** |
 | UI | **React 18+**, **Tailwind CSS**, Icons: `lucide-react` |
 | State | `zustand` |
-| Datenbank | **SQLite** via `better-sqlite3` (im Main-Prozess; nach Installation `electron-builder install-app-deps` für den Native-Rebuild) |
+| Datenbank | **SQLite** via `better-sqlite3` (im Main-Prozess; ab v13 mit N-API-Prebuilds, die unverändert in Electron laufen – kein Native-Rebuild nötig) |
 | Lokaler Event-Server | Node `http` im Main-Prozess, nur `127.0.0.1` |
 | Packaging | `electron-builder` → NSIS-Installer für Windows x64 |
 | Tests | `vitest` (Logik, Hook-Parsing, DB), Playwright für Electron optional später |
@@ -194,6 +194,7 @@ Projekt-Status = „lautester“ Status seiner aktiven Sessions (waiting > error
 - Hintergrund `#FFFFFF`, Flächen `#F7F7F8`, Rahmen `#E6E6E9`, Text `#1A1A1A` / sekundär `#6B6B73`, **eine** Akzentfarbe (z. B. `#4F6BED`).
 - Statusfarben dezent: Arbeitet = Blau, Wartet = Amber, Fertig = Grün, Stale = Grau.
 - Radius 8–10 px, dünne 1-px-Rahmen statt Schatten, kurze Übergänge (≤ 150 ms).
+- **Dunkelmodus (später, Meilenstein 8):** Umschalter Hell/Dunkel als Toggle-Switch (in Sidebar oder Einstellungen), Wahl wird gespeichert. Farben deshalb nur über die Design-Tokens setzen, nie hart codieren.
 - Komplette UI auf **Deutsch**; Code, Bezeichner und Commits auf Englisch.
 
 ### 7.2 Hauptfenster
@@ -263,7 +264,7 @@ Anhänge:
 5. **Widget + Tray** inklusive „Schließen = Minimieren“ und Autostart.
 6. **Anhänge + Als Prompt kopieren.**
 7. **Erinnerungen** (Zeitpunkt und CC-Events).
-8. **Feinschliff + Packaging:** NSIS-Installer, App-Icon, Einstellungsseite, Export/Backup der DB als Datei.
+8. **Feinschliff + Packaging:** NSIS-Installer, App-Icon, Einstellungsseite, Export/Backup der DB als Datei, Umschalter Hell/Dunkel (siehe 7.1).
 
 Nach jedem Meilenstein: App starten, kurz manuell durchklicken, `vitest` grün, dann committen.
 
