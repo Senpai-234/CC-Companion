@@ -1,5 +1,7 @@
 import { Lock, Plus, Terminal } from 'lucide-react'
 import { useAppStore, type ContentTab } from '../store/appStore'
+import { EmptyState } from './EmptyState'
+import { IdeasView } from './ideas/IdeasView'
 
 const TABS: { id: ContentTab; label: string; icon: React.ReactNode }[] = [
   { id: 'ideas', label: 'Meine Ideen', icon: <Lock className="size-3.5" /> },
@@ -22,15 +24,15 @@ export function MainContent() {
         <div className="min-w-0 pb-3">
           <h1 className="truncate text-xl font-semibold">{heading}</h1>
           <p className="truncate text-xs text-muted">
-            {project ? (project.path ?? 'Reines Ideen-Projekt') : `${projects.length} Projekte`}
+            {project ? (project.path ?? 'Reines Ideen-Projekt') : projects.length === 1 ? "1 Projekt" : `${projects.length} Projekte`}
           </p>
         </div>
         {activeTab === 'ideas' && (
           <button
             type="button"
-            disabled
-            title="Kommt mit Meilenstein 2"
-            className="mb-3 flex size-9 items-center justify-center rounded-ui bg-accent text-white disabled:opacity-40"
+            onClick={() => void window.api.taskDialog.open({ projectId: selectedProjectId })}
+            title="Neue Aufgabe"
+            className="mb-3 flex size-9 items-center justify-center rounded-ui bg-accent text-white transition-colors duration-150 hover:bg-accent-hover"
           >
             <Plus className="size-5" />
           </button>
@@ -53,17 +55,16 @@ export function MainContent() {
         ))}
       </div>
 
-      <section className="flex-1 overflow-y-auto px-8 py-6">
+      <section className="flex min-h-0 flex-1 flex-col">
         {activeTab === 'ideas' ? (
-          <EmptyState
-            title="Hier landen deine privaten Ideen und To-dos."
-            text="Nur für dich: Claude Code sieht diese Daten nie. Das Erfassen kommt mit Meilenstein 2."
-          />
+          <IdeasView />
         ) : (
-          <EmptyState
-            title="Noch keine Claude-Code-Sessions."
-            text="Status und Aktivität erscheinen hier, sobald die Hooks verbunden sind (Meilenstein 3 und 4). Nur lokale Sessions werden erfasst."
-          />
+          <div className="overflow-y-auto px-8 py-6">
+            <EmptyState
+              title="Noch keine Claude-Code-Sessions."
+              text="Status und Aktivität erscheinen hier, sobald die Hooks verbunden sind (Meilenstein 3 und 4). Nur lokale Sessions werden erfasst."
+            />
+          </div>
         )}
       </section>
 
@@ -73,14 +74,5 @@ export function MainContent() {
         </footer>
       )}
     </>
-  )
-}
-
-function EmptyState({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="mx-auto mt-16 max-w-md rounded-card border border-dashed border-border p-8 text-center">
-      <p className="font-medium">{title}</p>
-      <p className="mt-1.5 text-muted">{text}</p>
-    </div>
   )
 }

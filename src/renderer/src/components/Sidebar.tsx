@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { FolderKanban, Layers, Plus } from 'lucide-react'
+import { FolderKanban, FolderOpen, Layers, Plus, X } from 'lucide-react'
+import { folderName } from '@shared/paths'
 import { useAppStore } from '../store/appStore'
 import { StatusDot } from './StatusDot'
 
@@ -75,18 +76,27 @@ function NewProjectForm() {
   const createProject = useAppStore((s) => s.createProject)
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
+  const [path, setPath] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const close = () => {
     setOpen(false)
     setName('')
+    setPath(null)
     setError(null)
+  }
+
+  const pickFolder = async () => {
+    const folder = await window.api.projects.pickFolder()
+    if (!folder) return
+    setPath(folder)
+    if (!name.trim()) setName(folderName(folder))
   }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     try {
-      await createProject({ name })
+      await createProject({ name, path })
       close()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -109,7 +119,11 @@ function NewProjectForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-2 border-t border-border p-3">
+    <form
+      onSubmit={submit}
+      onKeyDown={(e) => e.key === 'Escape' && close()}
+      className="space-y-2 border-t border-border p-3"
+    >
       <label className="flex items-center gap-2 text-xs font-medium text-muted">
         <FolderKanban className="size-3.5" /> Neues Projekt
       </label>
@@ -117,10 +131,30 @@ function NewProjectForm() {
         autoFocus
         value={name}
         onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => e.key === 'Escape' && close()}
         placeholder="Name"
         className="w-full rounded-ui border border-border bg-bg px-2.5 py-1.5 outline-none focus:border-accent"
       />
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={pickFolder}
+          title={path ?? undefined}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-ui border border-border bg-bg px-2.5 py-1.5 text-left text-xs text-muted hover:text-text"
+        >
+          <FolderOpen className="size-3.5 shrink-0" />
+          <span className="truncate">{path ?? 'Ordner wählen (optional)'}</span>
+        </button>
+        {path && (
+          <button
+            type="button"
+            onClick={() => setPath(null)}
+            title="Ordner entfernen"
+            className="rounded-ui p-1 text-muted hover:text-text"
+          >
+            <X className="size-3.5" />
+          </button>
+        )}
+      </div>
       {error && <p className="text-xs text-status-error">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={close} className="rounded-ui px-2.5 py-1 text-muted hover:text-text">

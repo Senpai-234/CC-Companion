@@ -1,4 +1,4 @@
-import type { IpcContract } from './ipc'
+import type { IpcContract, IpcEventName, IpcEvents } from './ipc'
 
 type Invoker<C extends keyof IpcContract> = (
   ...args: IpcContract[C]['args']
@@ -12,5 +12,22 @@ export interface CompanionApi {
   projects: {
     list: Invoker<'projects:list'>
     create: Invoker<'projects:create'>
+    pickFolder: Invoker<'projects:pickFolder'>
   }
+  tasks: {
+    list: Invoker<'tasks:list'>
+    get: Invoker<'tasks:get'>
+    create: Invoker<'tasks:create'>
+    update: Invoker<'tasks:update'>
+    move: Invoker<'tasks:move'>
+    delete: Invoker<'tasks:delete'>
+  }
+  tags: {
+    list: Invoker<'tags:list'>
+  }
+  taskDialog: {
+    open: Invoker<'taskDialog:open'>
+  }
+  /** Subscribes to a main-process event; returns the unsubscribe function. */
+  on: <E extends IpcEventName>(event: E, listener: (payload: IpcEvents[E]) => void) => () => void
 }

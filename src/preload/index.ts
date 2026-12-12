@@ -1,6 +1,6 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { CompanionApi } from '@shared/api'
-import type { IpcArgs, IpcChannel, IpcResponse, IpcResult } from '@shared/ipc'
+import type { IpcArgs, IpcChannel, IpcEventName, IpcEvents, IpcResponse, IpcResult } from '@shared/ipc'
 
 async function invoke<C extends IpcChannel>(channel: C, ...args: IpcArgs<C>): Promise<IpcResult<C>> {
   const response = (await ipcRenderer.invoke(channel, ...args)) as IpcResponse<IpcResult<C>>
@@ -8,13 +8,38 @@ async function invoke<C extends IpcChannel>(channel: C, ...args: IpcArgs<C>): Pr
   return response.data
 }
 
+const EVENTS: readonly IpcEventName[] = ['data:changed']
+
 const api: CompanionApi = {
   app: {
     getInfo: () => invoke('app:getInfo')
   },
   projects: {
     list: () => invoke('projects:list'),
-    create: (input) => invoke('projects:create', input)
+    create: (input) => invoke('projects:create', input),
+    pickFolder: () => invoke('projects:pickFolder')
+  },
+  tasks: {
+    list: (filter) => invoke('tasks:list', filter),
+    get: (id) => invoke('tasks:get', id),
+    create: (input) => invoke('tasks:create', input),
+    update: (id, patch) => invoke('tasks:update', id, patch),
+    move: (id, move) => invoke('tasks:move', id, move),
+    delete: (id) => invoke('tasks:delete', id)
+  },
+  tags: {
+    list: () => invoke('tags:list')
+  },
+  taskDialog: {
+    open: (options) => invoke('taskDialog:open', options)
+  },
+  on: (event, listener) => {
+    if (!EVENTS.includes(event)) throw new Error(`Unknown event: ${event}`)
+    const wrapped = (_e: IpcRendererEvent, payload: IpcEvents[typeof event]) => listener(payload)
+    ipcRenderer.on(event, wrapped)
+    return () => {
+      ipcRenderer.removeListener(event, wrapped)
+    }
   }
 }
 

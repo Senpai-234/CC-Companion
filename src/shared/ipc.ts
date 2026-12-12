@@ -1,5 +1,15 @@
-import type { AppInfo, Project, ProjectSummary } from './types'
-import type { CreateProjectInput } from './schemas'
+import type {
+  AppInfo,
+  DataScope,
+  Project,
+  ProjectSummary,
+  Tag,
+  Task,
+  TaskDialogOptions,
+  TaskFilter,
+  TaskMove
+} from './types'
+import type { CreateProjectInput, TaskInput, TaskPatch } from './schemas'
 
 /**
  * Single source of truth for renderer -> main calls.
@@ -9,11 +19,26 @@ export interface IpcContract {
   'app:getInfo': { args: []; result: AppInfo }
   'projects:list': { args: []; result: ProjectSummary[] }
   'projects:create': { args: [input: CreateProjectInput]; result: Project }
+  'projects:pickFolder': { args: []; result: string | null }
+  'tasks:list': { args: [filter: TaskFilter]; result: Task[] }
+  'tasks:get': { args: [id: string]; result: Task | null }
+  'tasks:create': { args: [input: TaskInput]; result: Task }
+  'tasks:update': { args: [id: string, patch: TaskPatch]; result: Task }
+  'tasks:move': { args: [id: string, move: TaskMove]; result: Task }
+  'tasks:delete': { args: [id: string]; result: void }
+  'tags:list': { args: []; result: Tag[] }
+  'taskDialog:open': { args: [options: TaskDialogOptions]; result: void }
+}
+
+/** Main -> renderer push events. */
+export interface IpcEvents {
+  'data:changed': { scopes: DataScope[] }
 }
 
 export type IpcChannel = keyof IpcContract
 export type IpcArgs<C extends IpcChannel> = IpcContract[C]['args']
 export type IpcResult<C extends IpcChannel> = IpcContract[C]['result']
+export type IpcEventName = keyof IpcEvents
 
 /** Errors crossing the IPC boundary are wrapped so the renderer gets a clean message. */
 export type IpcResponse<T> = { ok: true; data: T } | { ok: false; error: string }
