@@ -1,0 +1,21 @@
+# Basic packaging config; finished in milestone 8 (icon, installer options).
+appId: de.cccompanion.app
+productName: CC Companion
+directories:
+  buildResources: resources
+  output: dist
+files:
+  - out/**
+  - package.json
+# better-sqlite3 >= 13 ships N-API prebuilds that work in Electron as-is,
+# so no native rebuild against Electron headers is needed.
+npmRebuild: false
+asarUnpack:
+  - node_modules/better-sqlite3/**
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

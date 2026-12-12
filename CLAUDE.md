@@ -28,7 +28,7 @@ Meine Ideen/To-dos sind **nur für mich**. CC darf sie nie automatisch in seinen
 | Build-Tooling | `electron-vite` + **TypeScript (strict)** |
 | UI | **React 18+**, **Tailwind CSS**, Icons: `lucide-react` |
 | State | `zustand` |
-| Datenbank | **SQLite** via `better-sqlite3` (im Main-Prozess; nach Installation `electron-builder install-app-deps` für den Native-Rebuild) |
+| Datenbank | **SQLite** via `better-sqlite3` (im Main-Prozess; ab v13 mit N-API-Prebuilds, die unverändert in Electron laufen – kein Native-Rebuild nötig) |
 | Lokaler Event-Server | Node `http` im Main-Prozess, nur `127.0.0.1` |
 | Packaging | `electron-builder` → NSIS-Installer für Windows x64 |
 | Tests | `vitest` (Logik, Hook-Parsing, DB), Playwright für Electron optional später |
