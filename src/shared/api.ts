@@ -39,6 +39,12 @@ export interface CompanionApi {
     uninstall: Invoker<'hooks:uninstall'>
     test: Invoker<'hooks:test'>
   }
+  push: {
+    get: Invoker<'push:get'>
+    save: Invoker<'push:save'>
+    test: Invoker<'push:test'>
+    newTopic: Invoker<'push:newTopic'>
+  }
   /** Subscribes to a main-process event; returns the unsubscribe function. */
   on: <E extends IpcEventName>(event: E, listener: (payload: IpcEvents[E]) => void) => () => void
 }

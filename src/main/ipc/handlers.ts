@@ -7,6 +7,8 @@ import type { HookInstaller } from '../hooks/installer'
 import type { ConnectionTestResult } from '@shared/types'
 import type { ProjectRepository } from '../db/repositories/projectRepository'
 import type { TagRepository, TaskRepository } from '../db/repositories/taskRepository'
+import type { PushService } from '../notifications/pushService'
+import { randomTopic } from '../notifications/pushService'
 import { broadcast } from './broadcast'
 
 export interface IpcDeps {
@@ -20,6 +22,7 @@ export interface IpcDeps {
   getServerInfo: () => EventServerInfo
   installer: HookInstaller
   testConnection: () => Promise<ConnectionTestResult>
+  push: PushService
 }
 
 /** Ended sessions stay visible for a day. */
@@ -89,4 +92,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return { backupPath: r.backupPath, hadComments: false, status: deps.installer.status() }
   })
   handle('hooks:test', () => deps.testConnection())
+
+  handle('push:get', () => deps.push.get())
+  handle('push:save', (settings) => deps.push.save(settings))
+  handle('push:test', (settings) => deps.push.test(settings))
+  handle('push:newTopic', () => randomTopic())
 }

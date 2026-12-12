@@ -16,6 +16,7 @@ import type {
   TaskMove
 } from './types'
 import type { CreateProjectInput, TaskInput, TaskPatch } from './schemas'
+import type { PushSettings } from './pushSettings'
 
 /**
  * Single source of truth for renderer -> main calls.
@@ -41,6 +42,10 @@ export interface IpcContract {
   'hooks:install': { args: [options: { addDenyRule: boolean }]; result: HookInstallResult }
   'hooks:uninstall': { args: []; result: HookInstallResult }
   'hooks:test': { args: []; result: ConnectionTestResult }
+  'push:get': { args: []; result: PushSettings }
+  'push:save': { args: [settings: PushSettings]; result: PushSettings }
+  'push:test': { args: [settings: PushSettings]; result: void }
+  'push:newTopic': { args: []; result: string }
 }
 
 /** Main -> renderer push events. */

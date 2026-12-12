@@ -1,9 +1,10 @@
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog, powerMonitor } from 'electron'
 import { APP_USER_MODEL_ID } from '@shared/constants'
 import { openDatabase, type Db } from './db/database'
 import { getSchemaVersion } from './db/migrations'
 import { createCcRepository } from './db/repositories/ccRepository'
 import { createProjectRepository } from './db/repositories/projectRepository'
+import { createSettingsRepository } from './db/repositories/settingsRepository'
 import { createTagRepository, createTaskRepository } from './db/repositories/taskRepository'
 import { drainQueue } from './events/eventQueue'
 import { startEventServer, type RunningEventServer } from './events/eventServer'
@@ -14,6 +15,8 @@ import { runConnectionTest } from './hooks/connectionTest'
 import { createHookInstaller } from './hooks/installer'
 import hookSource from './hooks/hook.cjs?raw'
 import { registerIpcHandlers } from './ipc/handlers'
+import { createPushNotifier } from './notifications/pushNotifier'
+import { createPushService } from './notifications/pushService'
 import { configureDataDir, databaseFile } from './paths'
 import { createMainWindow } from './windows/mainWindow'
 import { openTaskDialog } from './windows/taskDialog'
@@ -24,6 +27,8 @@ let db: Db | null = null
 let eventServer: RunningEventServer | null = null
 let eventServerError: string | null = null
 const PRUNE_INTERVAL_MS = 6 * 60 * 60_000
+/** "Not at the PC": locked, or no input for 2 minutes (spec 8.1). */
+const AWAY_IDLE_SECONDS = 120
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -40,7 +45,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => showMainWindow())
 
-  // Required on Windows for toast notifications (milestone 7).
+  // Required on Windows for toast notifications (milestone 8).
   app.setAppUserModelId(APP_USER_MODEL_ID)
 
   void app.whenReady().then(() => {
@@ -58,12 +63,21 @@ if (!app.requestSingleInstanceLock()) {
     const projects = createProjectRepository(database)
     const cc = createCcRepository(database, projects, { repoRoot: resolveGitRoot })
     const installer = createHookInstaller({ dataDir, hookSource })
-    const hub = createEventHub(cc)
+    const push = createPushService(createSettingsRepository(database))
+    const notifier = createPushNotifier({
+      getSettings: () => push.get(),
+      getSession: (id) => cc.getSession(id),
+      projectName: (id) => (id ? (projects.get(id)?.name ?? null) : null),
+      isAway: () => powerMonitor.getSystemIdleState(AWAY_IDLE_SECONDS) !== 'active',
+      send: (msg) => push.send(msg)
+    })
+    const hub = createEventHub(cc, (change) => notifier.onStatusChange(change))
 
     registerIpcHandlers({
       projects,
       cc,
       installer,
+      push,
       testConnection: async () => {
         const nodePath = installer.status().nodePath
         if (!nodePath) return { ok: false, message: 'Claude Code ist noch nicht verbunden.', ms: 0 }
@@ -96,7 +110,7 @@ if (!app.requestSingleInstanceLock()) {
     void startClaudeCodeConnection(hub, cc)
   })
 
-  // Milestone 5 replaces this with "close = minimize to tray".
+  // Milestone 6 replaces this with "close = minimize to tray".
   app.on('window-all-closed', () => app.quit())
 
   app.on('will-quit', () => {

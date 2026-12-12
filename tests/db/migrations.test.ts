@@ -15,6 +15,7 @@ describe('migrations', () => {
     const db = openDatabase(':memory:')
     expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION)
     expect(tableNames(db)).toEqual([
+      'app_settings',
       'attachments',
       'cc_events',
       'cc_sessions',
@@ -88,5 +89,16 @@ describe('migrations', () => {
   it('enables foreign keys', () => {
     const db = openDatabase(':memory:')
     expect(db.pragma('foreign_keys', { simple: true })).toBe(1)
+  })
+})
+
+describe('settings repository', () => {
+  it('stores JSON values', async () => {
+    const { createSettingsRepository } = await import('../../src/main/db/repositories/settingsRepository')
+    const repo = createSettingsRepository(openDatabase(':memory:'))
+    expect(repo.get('x')).toBeNull()
+    repo.set('x', { a: 1 })
+    repo.set('x', { a: 2 })
+    expect(repo.get('x')).toEqual({ a: 2 })
   })
 })

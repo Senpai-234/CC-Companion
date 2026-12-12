@@ -194,7 +194,7 @@ Projekt-Status = „lautester“ Status seiner aktiven Sessions (waiting > error
 - Hintergrund `#FFFFFF`, Flächen `#F7F7F8`, Rahmen `#E6E6E9`, Text `#1A1A1A` / sekundär `#6B6B73`, **eine** Akzentfarbe (z. B. `#4F6BED`).
 - Statusfarben dezent: Arbeitet = Blau, Wartet = Amber, Fertig = Grün, Stale = Grau.
 - Radius 8–10 px, dünne 1-px-Rahmen statt Schatten, kurze Übergänge (≤ 150 ms).
-- **Dunkelmodus (später, Meilenstein 8):** Umschalter Hell/Dunkel als Toggle-Switch (in Sidebar oder Einstellungen), Wahl wird gespeichert. Farben deshalb nur über die Design-Tokens setzen, nie hart codieren.
+- **Dunkelmodus (später, Meilenstein 9):** Umschalter Hell/Dunkel als Toggle-Switch (in Sidebar oder Einstellungen), Wahl wird gespeichert. Farben deshalb nur über die Design-Tokens setzen, nie hart codieren.
 - Komplette UI auf **Deutsch**; Code, Bezeichner und Commits auf Englisch.
 
 ### 7.2 Hauptfenster
@@ -255,16 +255,26 @@ Anhänge:
 - Beim App-Start verpasste Erinnerungen gesammelt als eine Benachrichtigung anzeigen.
 - Zusätzlich optional (Einstellung): allgemeine Benachrichtigung „CC wartet auf dich in <Projekt>“, auch ohne verknüpfte Task.
 
+### 8.1 Push-Nachrichten aufs Handy (iPhone/iPad)
+- Die App auf dem PC schickt bei Statuswechseln eine Push-Nachricht über **ntfy** (App „ntfy“ für iOS/Android; Server standardmäßig `https://ntfy.sh`, selbst gehosteter Server möglich).
+- Auslöser (einzeln abschaltbar): „Wartet auf dich“ (erst wenn der Status ca. 20 s bestehen bleibt), „Fertig“ (nur nach echter Arbeit, nicht nach `SessionStart`), „Fehler“.
+- Standardmäßig **nur, wenn ich nicht am PC bin**: Windows meldet „gesperrt“ oder seit mehr als 2 min keine Eingabe (`powerMonitor`).
+- Inhalt nur Projektname und Status (z. B. „shop-app: Claude wartet auf dich – Erlaubnis für Bash“), **nie** Inhalte meiner Ideen. Das Topic ist das Geheimnis: zufällig erzeugt, lang, nur lokal gespeichert. Optional Zugangs-Token.
+- Einstellungsseite: ein/aus, Server, Topic (mit „Neu erzeugen“), Token, Auslöser, „Nur wenn ich nicht am PC bin“, Button „Testnachricht senden“.
+- Läuft der PC oder die App nicht, gibt es keine Nachrichten (in der UI so erklären).
+- Eine vollständige iPad-App ist vorerst **nicht** geplant (Daten bleiben bewusst lokal).
+
 ## 9. Meilensteine (in dieser Reihenfolge umsetzen)
 
 1. **Gerüst:** Electron + Vite + React + TS + Tailwind, SQLite mit Migrationen, typisierte IPC, Hauptfenster mit Sidebar.
 2. **Eigene Tasks:** Projekte manuell anlegen, Dialog „Neue Aufgabe“ mit allen Feldern außer Anhängen und Erinnerungen, Liste, Filter, Suche.
 3. **Hooks, Teil a – Events empfangen:** `hook.js`, Event-Server, Queue, Status-Maschine, Tab „Claude Code“ mit Status und Timeline (Task-Liste nur, falls Daten kommen). Getestet mit dem Fake-Event-Generator.
 4. **Hooks, Teil b – Anbindung an echtes CC:** Installer mit Backup, Verbindungstest, Trennen, automatische Projekterkennung inkl. Worktrees.
-5. **Widget + Tray** inklusive „Schließen = Minimieren“ und Autostart.
-6. **Anhänge + Als Prompt kopieren.**
-7. **Erinnerungen** (Zeitpunkt und CC-Events).
-8. **Feinschliff + Packaging:** NSIS-Installer, App-Icon, Einstellungsseite, Export/Backup der DB als Datei, Umschalter Hell/Dunkel (siehe 7.1).
+5. **Push-Nachrichten aufs Handy** über ntfy (siehe 8.1).
+6. **Widget + Tray** inklusive „Schließen = Minimieren“ und Autostart.
+7. **Anhänge + Als Prompt kopieren.**
+8. **Erinnerungen** (Zeitpunkt und CC-Events).
+9. **Feinschliff + Packaging:** NSIS-Installer, App-Icon, Einstellungsseite, Export/Backup der DB als Datei, Umschalter Hell/Dunkel (siehe 7.1).
 
 Nach jedem Meilenstein: App starten, kurz manuell durchklicken, `vitest` grün, dann committen.
 
